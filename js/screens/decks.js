@@ -1,11 +1,11 @@
 import { DECK_NAME_MAX, REMOVED_PREVIEW_MAX } from '../config.js';
 import { decodeCsv, parseCsv } from '../csv.js';
 import { esc } from '../html.js';
-import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck, setSetting } from '../store.js';
+import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck } from '../store.js';
 import { confirmReset, confirmSheet, openSheet, showToast } from './common.js';
 import { icon } from './icons.js';
 import { numHtml, rollTo } from './card.js';
-import { parse, route } from '../router.js';
+import { parse } from '../router.js';
 
 export async function sha256Hex(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -14,19 +14,18 @@ export async function sha256Hex(text) {
 
 const baseName = (f) => f.replace(/\.csv$/i, '');
 const pct = (n, total) => (total ? (n / total) * 100 : 0);
-const status = (p) => (p.right + p.wrong === 0 ? '미학습' : p.right === p.total ? '완료' : '학습 중');
+const sentence = (p, right = p.right) => `${p.total}개 · 맞힘 ${right} · 틀림 ${p.wrong}`;
 
-// The whole card opens the deck sheet (menu); the bar is decoration, the caption carries the numbers.
 const deckRow = (d) => {
   const p = d.progress;
-  return `<button type="button" class="deck-card" data-deck="${esc(d.id)}" data-act="menu" aria-haspopup="dialog">
-  <span class="deck-status">${status(p)}</span>
-  <span class="deck-name-line"><span class="row-name">${esc(d.name)}</span>${icon('chevronRight')}</span>
-  <span class="deck-prog"><span class="bar" aria-hidden="true"><span class="bar-right" style="width:${pct(p.right, p.total)}%"></span><span class="bar-wrong" style="width:${pct(p.wrong, p.total)}%"></span></span>
-  <span class="caption">학습률: ${numHtml(shown.get(d.id) ?? p.right)} / ${p.total}${p.wrong ? ` · 틀림 ${p.wrong}` : ''}</span></span></button>`;
+  return `<div class="row" data-deck="${esc(d.id)}">
+  <div class="row-head"><span class="row-name">${esc(d.name)}</span>
+    <button class="icon-btn" data-act="menu" aria-label="${esc(d.name)} 메뉴" aria-haspopup="dialog">${icon('more')}</button></div>
+  <div class="bar" role="img" aria-label="${sentence(p)}"><span class="bar-right" style="width:${pct(p.right, p.total)}%"></span><span class="bar-wrong" style="width:${pct(p.wrong, p.total)}%"></span></div>
+  <div class="caption" aria-hidden="true">${sentence(p, numHtml(shown.get(d.id) ?? p.right))}</div></div>`;
 };
 
-// last 학습률 shown per deck in this app run, so a change rolls from the old value
+// last 맞힘 count shown per deck in this app run, so a change rolls from the old value
 const shown = new Map();
 let reRender = () => {};
 const onDecksTab = () => parse(location.hash).path === '/decks';
@@ -35,14 +34,14 @@ export async function render(root) {
   reRender = () => onDecksTab() && render(root);
   const decks = await listDecks();
   if (!onDecksTab()) return;
-  root.innerHTML = `<h1 class="title">덱</h1>
+  root.innerHTML = `<div><h1 class="title">덱</h1>
     <div class="section-title">내 덱</div>
-    ${decks.length ? `<div class="deck-list">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
-    <div class="section-title">기본 덱</div><div class="list" id="repo"><p class="row muted">불러오는 중</p></div>
-    <button class="btn import-btn" data-act="import">CSV 가져오기</button>
+    ${decks.length ? `<div class="list inset">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
+    <div class="section-title">기본 덱</div><div class="list inset" id="repo"><p class="row muted">불러오는 중</p></div></div>
+    <button class="fab" data-act="import">${icon('plus')}CSV 가져오기</button>
     <input type="file" id="csv-file" accept=".csv,text/csv" hidden>`;
   const byId = new Map(decks.map((d) => [d.id, d]));
-  root.querySelectorAll('.deck-card').forEach((el) => {
+  root.querySelectorAll('.row[data-deck]').forEach((el) => {
     const right = byId.get(el.dataset.deck).progress.right;
     rollTo(el.querySelector('.num'), right);
     shown.set(el.dataset.deck, right);
@@ -141,13 +140,12 @@ async function startImport(text, fileName, name = fileName, repoFile = null) {
 
 function deckMenu(deck) {
   openSheet(`<h2 id="sheet-title">${esc(deck.name)}</h2><div class="btns">
-    <button class="btn primary" data-act="open">이 덱으로 학습</button><button class="btn" data-act="rename">이름 바꾸기</button><button class="btn" data-act="reset">처음부터 다시</button>
+    <button class="btn" data-act="rename">이름 바꾸기</button><button class="btn" data-act="reset">처음부터 다시</button>
     <button class="btn" data-act="delete">삭제</button><button class="btn" data-act="cancel">취소</button></div>`, {
     onClick: (e, close) => {
       const a = e.target.closest('[data-act]')?.dataset.act;
       if (!a) return;
       close(false);
-      if (a === 'open') setSetting('currentDeck', deck.id).then(() => route('/study'), () => showToast('처리하지 못했어요'));
       if (a === 'rename') renameSheet(deck);
       if (a === 'reset') confirmReset(deck).then((ok) => ok && reRender());
       if (a === 'delete') danger(deck, '덱 삭제', '삭제', deleteDeck, '덱과 카드, 모든 진행 기록이 지워집니다');

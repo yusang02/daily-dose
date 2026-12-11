@@ -15,13 +15,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #view { flex: 1; overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-left)); }
 #tabbar { flex: none; display: flex; background: var(--surface); border-top: var(--hairline) solid var(--sep);
-  min-height: var(--tabbar-h); padding: var(--space-1) 0 calc(var(--space-1) + env(safe-area-inset-bottom)); }
+  min-height: var(--tabbar-h); padding: var(--space-2) 0 env(safe-area-inset-bottom); }
 #tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--space-1);
-  color: var(--text-2); text-decoration: none; font: var(--type-caption); min-height: var(--tap); }
-/* the pill is drawn on every tab so selection never shifts the layout; only the selected one is filled */
-#tabbar a .icon { box-sizing: content-box; width: var(--icon-tab); height: var(--icon-tab); padding: var(--space-1) var(--space-4); border-radius: var(--radius-m); }
+  color: var(--text-2); text-decoration: none; font: var(--type-caption); font-weight: 600; min-height: var(--tap); }
+#tabbar a .icon { width: var(--icon-tab); height: var(--icon-tab); }
+/* selection is not color alone: the selected tab also gets a heavier icon stroke and label */
 #tabbar a[aria-current="page"] { color: var(--accent); font-weight: 700; }
-#tabbar a[aria-current="page"] .icon { background: var(--fill); }
+#tabbar a[aria-current="page"] .icon { stroke-width: 2.75; }
 .onboarding #header, .onboarding #tabbar { display: none; }
 
 /* header */
@@ -71,17 +71,18 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .bar-right { background: var(--right); }
 .bar-wrong { background: var(--wrong); }
 .row .caption { margin-top: var(--space-1); }
-.import-btn { margin-top: var(--space-5); }
-.deck-list { display: flex; flex-direction: column; gap: var(--space-3); }
-.deck-card { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; text-align: left; background: var(--surface);
-  border-radius: var(--radius-m); padding: var(--space-3) var(--space-4) var(--space-4); }
-.deck-card:active { background: var(--surface-2); }
-.deck-status { font: var(--type-caption); color: var(--accent); }
-.deck-name-line { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.deck-name-line .icon { width: var(--icon-s); height: var(--icon-s); color: var(--text-2); }
-.deck-prog { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-1); }
-.deck-prog .bar { flex: 1; margin-top: 0; }
-.deck-prog .caption { flex: none; font-variant-numeric: tabular-nums; }
+.list.inset { padding-left: var(--space-4); }
+.list.inset > .row { padding: var(--space-3) var(--space-4) var(--space-3) 0; }
+.list.inset > .row[data-deck] { padding-top: var(--space-2); padding-bottom: var(--space-4); }
+.row[data-deck] .icon-btn { margin-right: calc(var(--space-3) * -1); color: var(--text-2); }
+.row[data-deck] .caption { font-variant-numeric: tabular-nums; }
+/* sticky at the end of the decks view: floats above the tab bar, and its own box keeps the last row from being covered */
+#view:has(.fab) { display: flex; flex-direction: column; }
+.fab { position: sticky; bottom: 0; margin-top: auto; align-self: center; display: flex; align-items: center; gap: var(--space-1);
+  min-height: var(--tap); padding: 0 var(--space-5) 0 var(--space-4); border-radius: var(--tap); background: var(--fill); color: var(--text);
+  font: var(--type-callout); font-weight: 600; box-shadow: var(--shadow-float); transition: transform var(--dur-press); }
+.fab:active { transform: scale(.96); }
+.fab .icon { width: var(--icon-s); height: var(--icon-s); }
 
 /* sheet */
 .sheet-root { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; }
@@ -182,7 +183,7 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .burst i { grid-area: 1 / 1; width: calc(var(--dot) * 1.5); height: calc(var(--dot) * 1.5); border-radius: 50%; opacity: 0; background: var(--right); }
 .burst i:nth-child(4n + 2) { background: var(--star); }
 .burst i:nth-child(4n + 3) { background: var(--accent); }
-.burst i:nth-child(4n) { background: var(--fill); }
+.burst i:nth-child(4n) { background: var(--highlight); }
 /* rolling numbers: fixed-width digits so the line does not jump */
 .num { font-variant-numeric: tabular-nums; }
 .num-v { display: inline-block; }
