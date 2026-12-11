@@ -1,0 +1,76 @@
+import { getSettings, setSetting, listDecks } from './store.js';
+import { needsBackupReminder } from './backup.js';
+import { onRoute, fire, route } from './router.js';
+import { esc } from './html.js';
+import { icon } from './screens/icons.js';
+
+const SCREENS = {
+  study: () => import('./screens/study.js'), quiz: () => import('./screens/quiz.js'),
+  decks: () => import('./screens/decks.js'), settings: () => import('./screens/settings.js'),
+};
+const TABS = [['study', '학습', 'study'], ['quiz', '퀴즈', 'quiz'], ['decks', '덱', 'decks']];
+const $ = (id) => document.getElementById(id);
+const view = $('view');
+let current = '/study';
+let lastTab = 'study';
+
+export function applyTheme(theme) {
+  const r = document.documentElement;
+  if (theme === 'system' || !theme) delete r.dataset.theme; else r.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', getComputedStyle(r).getPropertyValue('--bg').trim());
+}
+
+export async function refreshHeader({ back } = {}) {
+  const left = $('hdr-left');
+  const [settings, decks] = await Promise.all([getSettings(), listDecks()]);
+  const showSelect = !back && /^\/(study|quiz)$/.test(current) && decks.length > 0;
+  if (back) {
+    left.innerHTML = `<a class="back-btn" href="#${esc(back.path)}">${icon('chevronLeft')}${esc(back.label)}</a>`;
+  } else if (showSelect) {
+    const cur = settings.currentDeck ?? decks[0].id;
+    left.innerHTML = `<label class="deck-select"><select aria-label="덱 선택">${
+      decks.map((d) => `<option value="${esc(d.id)}"${d.id === cur ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>${icon('chevronDown')}</label>`;
+  } else left.innerHTML = '';
+  const remind = needsBackupReminder(settings.lastBackupAt, decks.length > 0, Date.now());
+  const btn = $('settings-btn');
+  btn.setAttribute('aria-label', remind ? '설정, 백업 필요' : '설정');
+  btn.innerHTML = icon('settings') + (remind ? '<span class="dot"></span>' : '');
+}
+
+function renderTabs() {
+  $('tabbar').innerHTML = TABS.map(([k, label, ic]) =>
+    `<a href="#/${k}"${current.split('/')[1] === k || (current === '/settings' && lastTab === k) ? ' aria-current="page"' : ''}>${icon(ic)}<span>${label}</span></a>`).join('');
+}
+
+async function show(path, params) {
+  current = path;
+  const tab = path.split('/')[1];
+  if (tab !== 'settings') lastTab = tab;
+  renderTabs();
+  view.scrollTop = 0;
+  const back = tab === 'settings' ? { label: TABS.find((t) => t[0] === lastTab)[1], path: `/${lastTab}` } : undefined;
+  await refreshHeader({ back });
+  const { render } = await SCREENS[tab]();
+  await render(view, params);
+}
+
+async function boot() {
+  const settings = await getSettings();
+  applyTheme(settings.theme);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => applyTheme((await getSettings()).theme));
+  navigator.storage?.persist?.();
+  $('settings-btn').onclick = () => route('/settings');
+  $('hdr-left').onchange = async (e) => {
+    if (e.target.tagName !== 'SELECT') return;
+    await setSetting('currentDeck', e.target.value);
+    fire();
+  };
+  if (settings.dailyN === null) {
+    document.body.classList.add('onboarding');
+    const { render } = await import('./screens/onboarding.js');
+    await render(view, { done: () => { document.body.classList.remove('onboarding'); location.hash = '#/decks'; onRoute(show); } });
+    return;
+  }
+  onRoute(show);
+}
+boot();
