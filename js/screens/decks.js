@@ -4,6 +4,7 @@ import { esc } from '../html.js';
 import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck, setSetting } from '../store.js';
 import { confirmReset, confirmSheet, openSheet, showToast } from './common.js';
 import { icon } from './icons.js';
+import { numHtml, rollTo } from './card.js';
 import { parse, route } from '../router.js';
 
 export async function sha256Hex(text) {
@@ -22,9 +23,11 @@ const deckRow = (d) => {
   <span class="deck-status">${status(p)}</span>
   <span class="deck-name-line"><span class="row-name">${esc(d.name)}</span>${icon('chevronRight')}</span>
   <span class="deck-prog"><span class="bar" aria-hidden="true"><span class="bar-right" style="width:${pct(p.right, p.total)}%"></span><span class="bar-wrong" style="width:${pct(p.wrong, p.total)}%"></span></span>
-  <span class="caption">학습률: ${p.right} / ${p.total}${p.wrong ? ` · 틀림 ${p.wrong}` : ''}</span></span></button>`;
+  <span class="caption">학습률: ${numHtml(shown.get(d.id) ?? p.right)} / ${p.total}${p.wrong ? ` · 틀림 ${p.wrong}` : ''}</span></span></button>`;
 };
 
+// last 학습률 shown per deck in this app run, so a change rolls from the old value
+const shown = new Map();
 let reRender = () => {};
 const onDecksTab = () => parse(location.hash).path === '/decks';
 
@@ -39,6 +42,11 @@ export async function render(root) {
     <button class="btn import-btn" data-act="import">CSV 가져오기</button>
     <input type="file" id="csv-file" accept=".csv,text/csv" hidden>`;
   const byId = new Map(decks.map((d) => [d.id, d]));
+  root.querySelectorAll('.deck-card').forEach((el) => {
+    const right = byId.get(el.dataset.deck).progress.right;
+    rollTo(el.querySelector('.num'), right);
+    shown.set(el.dataset.deck, right);
+  });
   loadRepo(root.querySelector('#repo'));
   root.onclick = (e) => {
     const b = e.target.closest('[data-act]');
