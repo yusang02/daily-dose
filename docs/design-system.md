@@ -72,6 +72,8 @@
 
 테마 적용: 라이트는 `:root`, 다크는 `[data-theme="dark"]`와 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ... } }`. 설정 "시스템"이면 `data-theme` 속성을 지운다. `<meta name="theme-color">`도 테마에 맞춰 바꾼다 (`index.html`, `manifest.webmanifest`의 처음 값은 라이트 `--bg`).
 
+앱 아이콘 (`icons/icon-180/192/512.png`): `--accent` 라이트 `#2D5B86` 단색 바탕(투명 없음) 가운데에 `--highlight` `#F9E8A2` 둥근 "D". 홈 화면에서 밝은 배경 위에도 또렷하다.
+
 ## 3. 글꼴
 
 ```css
