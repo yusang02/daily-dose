@@ -37,6 +37,8 @@ test('rejects unsafe or malformed settings, cards, decks, sessions', () => {
   assert.equal(bad({ settings: { other: 1 } }), E);
   assert.equal(bad({ cards: [{ ...data.cards[0], forms: 'a, b' }] }), E);
   assert.equal(bad({ cards: [{ ...data.cards[0], status: 'maybe' }] }), E);
+  assert.equal(bad({ cards: [{ ...data.cards[0], back: 1 }] }), E);
+  assert.equal(bad({ cards: [{ ...data.cards[0], pos: null }] }), E);
   assert.equal(bad({ decks: [{ id: 'D' }] }), E);
   assert.equal(bad({ sessions: [{ deck: 'D', kind: 'dose', cardIds: 'x', quiz: null }] }), E);
   assert.equal(bad({ sessions: [{ deck: 'D', kind: 'dose', cardIds: ['x'], quiz: { order: ['x'], index: '0', results: {} } }] }), E);
