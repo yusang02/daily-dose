@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeCsv, parseCsv, normalizeFront, cardKey, sameDeckName } from '../js/csv.js';
+import { decodeCsv, parseCsv, normalizeFront, cardKey, sameDeckName, senses } from '../js/csv.js';
 
 const H = 'front,back,pron,pos,forms,collocations,example,example_ko,nuance,note\n';
 
@@ -57,4 +57,21 @@ test('cardKey normalizes', () => {
   assert.equal(normalizeFront('  Look   Forward to '), 'look forward to');
   assert.equal(cardKey('D', 'Abandon '), cardKey('D', 'abandon'));
   assert.equal(sameDeckName(' Verbs ', 'verbs'), true);
+});
+
+test('senses pair pos and back by position', () => {
+  assert.deepEqual(senses({ pos: 'n.|adj.', back: '경영진, 임원|경영의, 운영의' }),
+    [{ pos: 'n.', text: '경영진, 임원' }, { pos: 'adj.', text: '경영의, 운영의' }]);
+  assert.deepEqual(senses({ pos: 'v. · n.', back: '버리다' }), [{ pos: 'v. · n.', text: '버리다' }]);
+  assert.deepEqual(senses({ pos: '', back: '가|나' }), [{ pos: '', text: '가' }, { pos: '', text: '나' }]);
+  assert.deepEqual(senses({ pos: 'n.', back: '가|나|다' }), [{ pos: 'n.', text: '가' }, { pos: '', text: '나' }, { pos: '', text: '다' }]);
+  assert.deepEqual(senses({ pos: 'n.|v.|adj.', back: '가|나' }), [{ pos: 'n.', text: '가' }, { pos: 'v.', text: '나' }]);
+  assert.deepEqual(senses({ pos: ' n. || adj. ', back: ' 가 | | 나 ' }), [{ pos: 'n.', text: '가' }, { pos: 'adj.', text: '나' }]);
+  assert.deepEqual(senses({ back: ' | ' }), []);
+});
+
+test('back of only separators counts as missing', () => {
+  const { cards, errors } = parseCsv('front,back\na, | \nb,뜻\n');
+  assert.deepEqual(cards.map((c) => c.front), ['b']);
+  assert.deepEqual(errors, [{ row: 2, reason: 'back 없음' }]);
 });

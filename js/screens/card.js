@@ -1,4 +1,5 @@
 import { SWIPE } from '../config.js';
+import { senses } from '../csv.js';
 import { esc } from '../html.js';
 import { icon } from './icons.js';
 
@@ -20,8 +21,9 @@ export const starHtml = (c) => `<button type="button" class="icon-btn star" data
 export function setStar(btn, on) { btn.setAttribute('aria-pressed', on); btn.innerHTML = icon('star', { filled: on }); }
 
 const wrongBadge = (c) => (c.status === 'wrong' ? '<span class="badge">틀림</span>' : '');
-// "v. · n." or "v., n." becomes one badge per part of speech, under the word
-const posHtml = (c) => (c.pos ? c.pos.split(/\s*[·,/|]\s*/).filter(Boolean).map((p) => `<span class="pos">${esc(p)}</span>`).join('') : '');
+// one line per meaning, each led by its part of speech: "(n.) 경영진, 임원"
+const sensesHtml = (c, cls) => `<span class="senses">${senses(c).map((x) =>
+  `<span class="sense ${cls}">${x.pos ? `<span class="sense-pos">(${esc(x.pos)})</span> ` : ''}${esc(x.text)}</span>`).join('')}</span>`;
 const subLine = (inner) => (inner ? `<div class="word-sub">${inner}</div>` : '');
 const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>
   <button type="button" class="icon-btn" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button></div>`;
@@ -30,8 +32,8 @@ const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">
 export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   const detail = detailHtml(c);
   if (face === 'study') {
-    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${subLine(posHtml(c) + wrongBadge(c))}</div>${starHtml(c)}</div>
-      ${pronLine(c, ttsOk)}<p class="meaning">${esc(c.back)}</p><hr>${detail}</article>`;
+    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${subLine(wrongBadge(c))}</div>${starHtml(c)}</div>
+      ${pronLine(c, ttsOk)}${sensesHtml(c, 'meaning')}<hr>${detail}</article>`;
   }
   // quiz: only the prompt, centered; the answer appears under it; details sit below the first screen and are reached by scrolling
   const meaningFirst = direction === 'back';
@@ -39,10 +41,10 @@ export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   if (face === 'quiz-front') {
     // meaning-first hides the word and its speaker so the answer cannot be heard
     return `<article class="card quiz" tabindex="-1">${top}<button type="button" class="qa" data-act="reveal">
-      <span class="word">${esc(meaningFirst ? c.back : c.front)}</span><span class="sr-only">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</span></button></article>`;
+      ${meaningFirst ? sensesHtml(c, 'word') : `<span class="word">${esc(c.front)}</span>`}<span class="sr-only">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</span></button></article>`;
   }
-  const word = `<h2 class="word">${esc(c.front)}</h2>${subLine(posHtml(c))}${c.pron || ttsOk ? pronLine(c, ttsOk) : ''}`;
-  const meaning = `<p class="word">${esc(c.back)}</p>`;
+  const word = `<h2 class="word">${esc(c.front)}</h2>${c.pron || ttsOk ? pronLine(c, ttsOk) : ''}`;
+  const meaning = sensesHtml(c, 'word');
   const [q, a] = meaningFirst ? [meaning, word] : [word, meaning];
   const hint = detail ? `<span class="scroll-hint" aria-hidden="true">${icon('chevronDown')}</span>` : '';
   return `<article class="card quiz" tabindex="-1">${top}<div class="qa"><div class="qa-main"><div class="qa-part">${q}</div><div class="qa-part rv">${a}</div></div>${hint}</div>${detail}</article>`;
