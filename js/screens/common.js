@@ -41,7 +41,7 @@ export function openSheet(html, { dismissable = true, onClick, onClose = () => {
     document.removeEventListener('keydown', onKey);
     app.inert = false;
     el.classList.remove('open');
-    setTimeout(() => el.remove(), 220);
+    setTimeout(() => el.remove(), parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-close')) * 1000);
     opener?.isConnected && opener.focus?.();
     onClose(result);
   };

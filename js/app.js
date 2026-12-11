@@ -13,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const view = $('view');
 let current = '/study';
 let lastTab = 'study';
+let seq = 0;
 
 export function applyTheme(theme) {
   const r = document.documentElement;
@@ -43,6 +44,7 @@ function renderTabs() {
 }
 
 async function show(path, params) {
+  const mine = ++seq;
   current = path;
   const tab = path.split('/')[1];
   if (tab !== 'settings') lastTab = tab;
@@ -51,6 +53,7 @@ async function show(path, params) {
   const back = tab === 'settings' ? { label: TABS.find((t) => t[0] === lastTab)[1], path: `/${lastTab}` } : undefined;
   await refreshHeader({ back });
   const { render } = await SCREENS[tab]();
+  if (mine !== seq) return; // a newer route took over
   await render(view, params);
 }
 

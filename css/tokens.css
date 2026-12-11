@@ -17,7 +17,9 @@
   --radius-s: 8px; --radius-m: 14px; --radius-l: 22px;
   --tap: 44px; --icon: 24px; --icon-tab: 26px;
   --tabbar-h: calc(49px + env(safe-area-inset-bottom));
-  --header-h: 52px;
+  --header-h: 52px; --btn-h: 50px; --dot: 8px; --bar-h: 8px; --icon-s: 1.25rem;
+  --hairline: 1px; --border: 1.5px; --border-strong: 2px; --sheet-max: 85vh;
+  --dur-press: .1s; --dur-open: .3s; --dur-close: .22s;
   color-scheme: light;
 }
 [data-theme="dark"] {
@@ -38,3 +40,4 @@
     color-scheme: dark;
   }
 }
+@media (prefers-reduced-motion: reduce) { :root { --dur-press: .12s; --dur-open: .12s; --dur-close: .12s; } }

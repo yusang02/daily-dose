@@ -82,6 +82,15 @@
 | `--tap` | 44px (모든 터치 영역 최소) |
 | `--icon` | 24px (아이콘), 탭 바 아이콘 26px |
 | `--tabbar-h` | 49px + `env(safe-area-inset-bottom)` |
+| `--header-h` | 52px (헤더 최소 높이, 위쪽 safe area 별도) |
+| `--btn-h` | 50px (기본 버튼 높이) |
+| `--dot` | 8px (백업 알림 점) |
+| `--bar-h` | 8px (진행 막대 높이) |
+| `--icon-s` | 1.25rem (글자 옆 작은 아이콘) |
+| `--hairline` | 1px (구분선) |
+| `--border` | 1.5px (틀림 배지 테두리) |
+| `--border-strong` | 2px (포커스 링, 강조 테두리) |
+| `--sheet-max` | 85vh (시트 최대 높이) |
 
 - 화면 좌우 여백 `--space-4`, 카드 안쪽 여백 `--space-5`
 - 그림자는 쓰지 않는다. 카드는 `--surface` on `--bg`로 구분 (다크에서도 같은 방식)
@@ -252,6 +261,7 @@
 | 카드 넘기기(스와이프 완료) | 250–350ms, 스프링 |
 | 시트 열기 / 닫기 | 300ms / 220ms (닫힘이 더 빠르게) |
 
+- 토큰: `--dur-press` .1s, `--dur-open` .3s, `--dur-close` .22s (JS도 `--dur-close`를 읽어 시트를 치운다). reduced-motion에서는 셋 다 .12s
 - `transform`과 `opacity`만 움직인다 (`width`, `height`, `top` 애니메이션 금지)
 - `prefers-reduced-motion: reduce`: 이동 대신 120ms 페이드
 

@@ -1,9 +1,10 @@
-import { DECK_NAME_MAX } from '../config.js';
+import { DECK_NAME_MAX, REMOVED_PREVIEW_MAX } from '../config.js';
 import { decodeCsv, parseCsv } from '../csv.js';
 import { esc } from '../html.js';
 import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck, resetDeck } from '../store.js';
 import { confirmSheet, openSheet, showToast } from './common.js';
 import { icon } from './icons.js';
+import { parse } from '../router.js';
 
 export async function sha256Hex(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -16,15 +17,17 @@ const pct = (n, total) => (total ? (n / total) * 100 : 0);
 
 const deckRow = (d) => `<div class="row" data-deck="${esc(d.id)}">
   <div class="row-head"><span class="row-name">${esc(d.name)}</span>
-    <button class="icon-btn" data-act="menu" aria-label="덱 메뉴" aria-haspopup="dialog">${icon('more')}</button></div>
+    <button class="icon-btn" data-act="menu" aria-label="${esc(d.name)} 메뉴" aria-haspopup="dialog">${icon('more')}</button></div>
   <div class="bar" role="img" aria-label="${sentence(d.progress)}"><span class="bar-right" style="width:${pct(d.progress.right, d.progress.total)}%"></span><span class="bar-wrong" style="width:${pct(d.progress.wrong, d.progress.total)}%"></span></div>
   <div class="caption">${sentence(d.progress)}</div></div>`;
 
 let reRender = () => {};
+const onDecksTab = () => parse(location.hash).path === '/decks';
 
 export async function render(root) {
-  reRender = () => render(root);
+  reRender = () => onDecksTab() && render(root);
   const decks = await listDecks();
+  if (!onDecksTab()) return;
   root.innerHTML = `<h1 class="title">덱</h1>
     <div class="section-title">내 덱</div>
     ${decks.length ? `<div class="list">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
@@ -32,50 +35,63 @@ export async function render(root) {
     <button class="btn import-btn" data-act="import">CSV 가져오기</button>
     <input type="file" id="csv-file" accept=".csv,text/csv" hidden>`;
   const byId = new Map(decks.map((d) => [d.id, d]));
-  const repo = new Map();
-  loadRepo(root.querySelector('#repo'), repo);
+  loadRepo(root.querySelector('#repo'));
   root.onclick = (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'import') root.querySelector('#csv-file').click();
     else if (b.dataset.act === 'menu') deckMenu(byId.get(b.closest('[data-deck]').dataset.deck));
-    else if (b.dataset.act === 'repo') startImport(repo.get(b.dataset.file), baseName(b.dataset.file), b.dataset.name, b.dataset.file);
+    else if (b.dataset.act === 'repo') repoImport(b.dataset.file, b.dataset.name);
   };
   root.onchange = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) startImport(decodeCsv(await file.arrayBuffer()), baseName(file.name));
+    if (!file) return;
+    try { startImport(decodeCsv(await file.arrayBuffer()), baseName(file.name)); } catch { showToast('파일을 읽지 못했어요'); }
   };
 }
 
-async function loadRepo(box, repo) {
-  const msg = (t) => { box.innerHTML = `<p class="row muted">${t}</p>`; };
+const fetchRepoFile = async (f) => {
+  const res = await fetch(`./decks/${encodeURIComponent(f)}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(res.status);
+  return res.text();
+};
+
+async function repoImport(f, name) {
+  try { await startImport(await fetchRepoFile(f), baseName(f), name, f); } catch { showToast('기본 덱을 받지 못했어요'); }
+}
+
+// Only linked files are downloaded (to compare hashes); a failed one just gets no update button.
+async function loadRepo(box) {
   try {
     if (navigator.onLine === false) throw new Error('offline');
-    const files = await (await fetch('./decks/index.json', { cache: 'no-store' })).json();
+    const res = await fetch('./decks/index.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error(res.status);
+    const files = await res.json();
     const rows = await Promise.all(files.map(async (f) => {
-      const text = await (await fetch(`./decks/${encodeURIComponent(f)}`, { cache: 'no-store' })).text();
-      repo.set(f, text);
       const linked = await findDeckByRepoFile(f);
       const name = linked?.name ?? baseName(f);
-      const state = !linked ? ['추가', true] : linked.hash !== await sha256Hex(text) ? ['업데이트', true] : ['최신', false];
+      let state = ['추가', true];
+      if (linked) {
+        try { state = linked.hash !== await sha256Hex(await fetchRepoFile(f)) ? ['업데이트', true] : ['최신', false]; } catch { state = ['', false]; }
+      }
       return `<div class="row row-head"><span class="row-name">${esc(name)}</span>${state[1]
         ? `<button class="btn small" data-act="repo" data-file="${esc(f)}" data-name="${esc(name)}">${state[0]}</button>`
         : `<span class="caption">${state[0]}</span>`}</div>`;
     }));
     box.innerHTML = rows.join('') || '<p class="row muted">기본 덱이 없어요</p>';
-  } catch { msg('기본 덱 목록은 인터넷 연결 시 표시'); }
+  } catch { box.innerHTML = '<p class="row muted">기본 덱 목록은 인터넷 연결 시 표시</p>'; }
 }
 
 async function startImport(text, fileName, name = fileName, repoFile = null) {
-  const parsed = parseCsv(text);
+  let parsed, hash;
+  try { parsed = parseCsv(text); hash = await sha256Hex(text); } catch { return showToast('파일을 읽지 못했어요'); }
   if (parsed.fatal) return showToast(parsed.fatal);
-  const hash = await sha256Hex(text);
   let seq = 0;
   const sheet = openSheet(`<h2 id="sheet-title">가져오기</h2>
     <div class="field"><label for="deck-name">덱 이름</label><input id="deck-name" maxlength="${DECK_NAME_MAX}" value="${esc(name)}" autocomplete="off">
     <p class="field-error" id="name-error" role="alert"></p></div>
-    <p id="summary" aria-live="polite"></p><ul class="removed" id="removed"></ul>
+    <p id="summary" aria-live="polite"></p><ul class="removed" id="removed"></ul><p class="caption" id="more"></p>
     ${parsed.errors.length ? `<details class="skipped"><summary>건너뛴 행 ${parsed.errors.length}개</summary>${
       parsed.errors.map((x) => `<div>${x.row}행: ${esc(x.reason)}</div>`).join('')}</details>` : ''}
     <div class="btns"><button class="btn primary" id="ok" data-act="ok">가져오기</button><button class="btn" data-act="cancel">취소</button></div>`, {
@@ -91,16 +107,18 @@ async function startImport(text, fileName, name = fileName, repoFile = null) {
     },
   });
   const input = sheet.el.querySelector('#deck-name'), err$ = sheet.el.querySelector('#name-error');
-  const ok = sheet.el.querySelector('#ok'), summary = sheet.el.querySelector('#summary'), removed = sheet.el.querySelector('#removed');
+  const ok = sheet.el.querySelector('#ok'), summary = sheet.el.querySelector('#summary'), removed = sheet.el.querySelector('#removed'), more = sheet.el.querySelector('#more');
   const refresh = async () => {
     const mine = ++seq;
     err$.textContent = '';
-    const p = await previewImport(input.value, parsed.cards);
+    let p;
+    try { p = await previewImport(input.value, parsed.cards); } catch { showToast('미리보기를 만들지 못했어요'); return; }
     if (mine !== seq) return;
     summary.textContent = p.target
       ? `기존 덱에 합칩니다 · 추가 ${p.add} · 변경 ${p.update} · 삭제 ${p.remove} (진행 기록 포함)`
       : `새 덱 · 카드 ${parsed.cards.length}장`;
     removed.innerHTML = p.removed.map((c) => `<li><span>${esc(c.front)}</span>${c.status === 'wrong' ? '<span class="badge">틀림</span>' : ''}${c.starred ? `<span class="star-on">${icon('star', { filled: true })}</span>` : ''}</li>`).join('');
+    more.textContent = p.remove > REMOVED_PREVIEW_MAX ? `외 ${p.remove - REMOVED_PREVIEW_MAX}장` : '';
     ok.textContent = p.target ? '합치기' : '가져오기';
     ok.className = `btn ${p.remove ? 'danger' : 'primary'}`;
     ok.disabled = !input.value.trim();
@@ -118,15 +136,15 @@ function deckMenu(deck) {
       if (!a) return;
       close(false);
       if (a === 'rename') renameSheet(deck);
-      if (a === 'reset') danger(deck, '처음부터 다시', '다시 시작', resetDeck);
-      if (a === 'delete') danger(deck, '덱 삭제', '삭제', deleteDeck);
+      if (a === 'reset') danger(deck, '처음부터 다시', '다시 시작', resetDeck, '모든 진행 기록이 지워집니다');
+      if (a === 'delete') danger(deck, '덱 삭제', '삭제', deleteDeck, '덱과 카드, 모든 진행 기록이 지워집니다');
     },
   });
 }
 
-async function danger(deck, title, confirmLabel, fn) {
-  if (!await confirmSheet({ title: `${title}: ${deck.name}`, body: '모든 진행 기록이 지워집니다', confirmLabel, danger: true })) return;
-  await fn(deck.id);
+async function danger(deck, title, confirmLabel, fn, body) {
+  if (!await confirmSheet({ title: `${title}: ${deck.name}`, body, confirmLabel, danger: true })) return;
+  try { await fn(deck.id); } catch { showToast('처리하지 못했어요'); }
   reRender();
 }
 
