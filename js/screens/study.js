@@ -1,5 +1,5 @@
 import { sessionHome, loadRun, showToast } from './common.js';
-import { cardHtml, bindSwipe, setStar } from './card.js';
+import { cardHtml, bindSwipe, setStar, numHtml, rollTo } from './card.js';
 import { icon } from './icons.js';
 import { speak, ttsReady } from '../tts.js';
 import { saveSession, toggleStar } from '../store.js';
@@ -27,7 +27,7 @@ export async function render(root, params) {
     const i = s.studyIndex;
     root.innerHTML = `<div class="run"><div class="stage">${cardHtml(cardNow(), { face: 'study', ttsOk })}</div>
       <div class="pager"><button class="icon-btn" data-act="prev" aria-label="이전 카드"${i === 0 ? ' disabled' : ''}>${icon('chevronLeft')}</button>
-      <span class="count" aria-live="polite">${i + 1} / ${s.cardIds.length}</span>
+      <span class="count" aria-live="polite">${numHtml(i + 1)} / ${s.cardIds.length}</span>
       <button class="icon-btn" data-act="next" aria-label="다음 카드">${icon('chevronRight')}</button></div></div>`;
     if (settings.ttsAuto && ttsOk) speak(cardNow().front);
     swipe = bindSwipe(root.querySelector('.stage'), {
@@ -42,7 +42,7 @@ export async function render(root, params) {
     save({ studyIndex: i });
     root.querySelector('.stage').innerHTML = cardHtml(cardNow(), { face: 'study', ttsOk });
     stageCard().focus({ preventScroll: true });
-    root.querySelector('.count').textContent = `${i + 1} / ${s.cardIds.length}`;
+    rollTo(root.querySelector('.count .num'), i + 1);
     root.querySelector('[data-act="prev"]').disabled = i === 0;
     if (settings.ttsAuto && ttsOk) speak(cardNow().front);
   };

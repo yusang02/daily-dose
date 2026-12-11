@@ -52,37 +52,106 @@ const ms = (name) => parseFloat(getComputedStyle(document.documentElement).getPr
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Fade/lift newly revealed pieces (opacity + transform only; reduced motion = fade only).
-export function reveal(els) {
-  const from = reduced() ? { opacity: 0 } : { opacity: 0, transform: 'translateY(0.5rem)' };
-  for (const el of els) el.animate([from, { opacity: 1, transform: 'none' }], { duration: ms('--dur-flip'), easing: css('--ease-settle') });
+// Newly revealed pieces grow from the tap point (`at` = {x, y} client coords), else lift from below.
+// Reduced motion = fade only. Opacity + transform only.
+export function reveal(els, at) {
+  for (const el of els) {
+    let from = { opacity: 0 };
+    if (!reduced() && at) {
+      const r = el.getBoundingClientRect();
+      el.style.transformOrigin = `${at.x - r.left}px ${at.y - r.top}px`;
+      from = { opacity: 0, transform: 'scale(.6)' };
+    } else if (!reduced()) from = { opacity: 0, transform: 'translateY(0.5rem)' };
+    el.animate([from, { opacity: 1, transform: 'none' }], { duration: ms('--dur-flip'), easing: css('--ease-settle') });
+  }
 }
 
 // New card slides in from the side it will be swiped toward (dir 1 = next).
 export function enterCard(card, dir) {
   const from = reduced() ? { opacity: 0 } : { opacity: 0, transform: `translateX(${dir * SWIPE.enter}%)` };
-  card.animate([from, { opacity: 1, transform: 'none' }], { duration: ms('--dur-swipe-in'), easing: css('--ease-settle') });
+  return card.animate([from, { opacity: 1, transform: 'none' }], { duration: ms('--dur-swipe-in'), easing: css('--ease-settle') });
+}
+
+// Grading is saved right away; this is decoration only. Right: pop + check mark. Wrong: short shake.
+export function gradeFx(btn, result) {
+  const opts = { duration: ms('--dur-grade'), easing: css('--ease-spring') };
+  if (result === 'right') {
+    btn.querySelector('.grade-mark').animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: ms('--dur-grade') * 2 });
+    if (!reduced()) btn.animate([{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.4 }, { transform: 'none' }], opts);
+  } else if (!reduced()) {
+    btn.animate(['0', '-0.4rem', '0.4rem', '-0.25rem', '0.15rem', '0'].map((x) => ({ transform: `translateX(${x})` })), { ...opts, easing: 'ease-out' });
+  }
+}
+
+// Rolling number: the visible digits are aria-hidden, screen readers get only the final value.
+export const numHtml = (n) => `<span class="num" data-n="${n}"><span class="num-v" aria-hidden="true">${n}</span><span class="sr-only">${n}</span></span>`;
+export function rollTo(el, to, from = Number(el.dataset.n)) {
+  const v = el.querySelector('.num-v');
+  el.dataset.n = to;
+  el.querySelector('.sr-only').textContent = to;
+  cancelAnimationFrame(el._raf);
+  const delta = to - from, dur = ms('--dur-count');
+  if (!delta || !dur) { v.textContent = to; return; }
+  let shown = from;
+  const t0 = performance.now();
+  const frame = (now) => {
+    const k = Math.min(1, (now - t0) / dur), eased = 1 - (1 - k) ** 3;
+    const n = from + Math.sign(delta) * Math.ceil(Math.abs(delta) * eased); // first frame already moves one step
+    if (n !== shown) {
+      shown = n; v.textContent = n;
+      v.animate([{ opacity: 0.3, transform: `translateY(${Math.sign(delta) * 40}%)` }, { opacity: 1, transform: 'none' }], { duration: ms('--dur-tick'), easing: css('--ease-settle') });
+    }
+    if (k < 1) el._raf = requestAnimationFrame(frame);
+  };
+  el._raf = requestAnimationFrame(frame);
+}
+
+// Quiz result: the bar fills while the counts roll; all right adds one pop and a burst of palette dots.
+export function scoreFx(score, all) {
+  if (reduced()) return;
+  const count = ms('--dur-count'), burst = ms('--dur-burst');
+  score.querySelector('.bar-fill').animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: count, easing: css('--ease-settle') });
+  if (!all) return;
+  const pop = { duration: burst, delay: count, easing: css('--ease-settle') };
+  score.querySelector('.title').animate([{ transform: 'none' }, { transform: 'scale(1.08)', offset: 0.3 }, { transform: 'none' }], { ...pop, easing: css('--ease-spring') });
+  score.querySelectorAll('.burst i').forEach((d, k) => {
+    const turn = `rotate(${k / 8}turn)`;
+    d.animate([{ opacity: 1, transform: `${turn} translateY(-1.5rem)` }, { opacity: 1, offset: 0.4 }, { opacity: 0, transform: `${turn} translateY(-6rem) scale(.5)` }], pop);
+  });
 }
 
 const rubberband = (d, dim, k = SWIPE.rubber) => Math.sign(d) * (Math.abs(d) * dim * k) / (dim + k * Math.abs(d));
 
 // Pointer drag on `stage` (moves its first child). Returns { go(dir) } so buttons share the animation.
 // onNext/onPrev swap the card content (may be async); can(dir) says whether that direction exists.
+// No input lock: a card in flight can be grabbed (it stops where it is) and buttons queue behind the current move.
 export function bindSwipe(stage, { onPrev, onNext, can = () => true }) {
-  let busy = false;
   const card = () => stage.firstElementChild;
-
-  async function go(dir, from = 0) {
-    if (busy || !can(dir)) return;
-    busy = true;
+  // Stop the card where it is on screen and return its x offset.
+  const grab = () => {
     const el = card();
+    const x = reduced() ? 0 : new DOMMatrix(getComputedStyle(el).transform).m41;
+    el.getAnimations().forEach((a) => a.cancel());
+    el.style.transform = x ? `translateX(${x}px)` : '';
+    return x;
+  };
+  let queue = Promise.resolve();
+
+  async function move(dir) {
+    if (!can(dir)) return;
+    const el = card();
+    const from = grab();
     const w = stage.clientWidth;
     const out = reduced() ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: `translateX(${from}px)` }, { transform: `translateX(${-dir * w * SWIPE.exit}px)` }];
     el.style.transform = '';
-    await el.animate(out, { duration: ms('--dur-swipe-out'), easing: css('--ease-settle'), fill: 'forwards' }).finished;
+    try { await el.animate(out, { duration: ms('--dur-swipe-out'), easing: css('--ease-settle'), fill: 'forwards' }).finished; } catch { return; } // grabbed mid-flight: stay on this card
     await (dir > 0 ? onNext : onPrev)();
     enterCard(card(), dir);
-    busy = false;
+  }
+  function go(dir) {
+    card().getAnimations().forEach((a) => a.finish()); // land the move in flight, then run this one
+    queue = queue.then(() => move(dir)).catch(() => {});
+    return queue;
   }
 
   let p = null; // { id, x0, y0, hist: [[t, x]], drag }
@@ -92,8 +161,10 @@ export function bindSwipe(stage, { onPrev, onNext, can = () => true }) {
       { duration: ms('--dur-swipe-out') + ms('--dur-swipe-in'), easing: css('--ease-spring') });
   };
   stage.addEventListener('pointerdown', (e) => {
-    if (busy || p || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button')) return;
-    p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, hist: [[e.timeStamp, e.clientX]], drag: false };
+    if (p || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button')) return;
+    const x = card().getAnimations().length ? grab() : 0;
+    p = { id: e.pointerId, x0: e.clientX - x, y0: e.clientY, hist: [[e.timeStamp, e.clientX]], drag: x !== 0 };
+    if (p.drag) stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', (e) => {
     if (!p || e.pointerId !== p.id) return;
@@ -111,7 +182,8 @@ export function bindSwipe(stage, { onPrev, onNext, can = () => true }) {
   });
   const end = (e, cancelled) => {
     if (!p || e.pointerId !== p.id) return;
-    const { drag, hist, x0 } = p;
+    const { drag, x0 } = p;
+    const hist = [...p.hist, [e.timeStamp, e.clientX]].filter(([t]) => e.timeStamp - t <= SWIPE.window); // a pause before release kills the fling
     p = null;
     if (!drag) return;
     const eat = (c) => c.stopPropagation(); // a drag is not a tap
@@ -121,8 +193,9 @@ export function bindSwipe(stage, { onPrev, onNext, can = () => true }) {
     const [t0, xa] = hist[0], [t1, xb] = hist[hist.length - 1];
     const v = t1 > t0 ? ((xb - xa) / (t1 - t0)) * 1000 : 0; // px/s
     const projected = dx + (v / 1000) * SWIPE.decel / (1 - SWIPE.decel);
-    const dir = projected < 0 ? 1 : -1;
-    if (!cancelled && Math.abs(projected) > stage.clientWidth * SWIPE.commit && can(dir)) go(dir, dx);
+    const fling = Math.abs(v) > SWIPE.flick && Math.sign(v) === Math.sign(dx);
+    const dir = (fling ? v : projected) < 0 ? 1 : -1;
+    if (!cancelled && (fling || Math.abs(projected) > stage.clientWidth * SWIPE.commit) && can(dir)) go(dir);
     else settleBack(card(), can(dx < 0 ? 1 : -1) ? dx : rubberband(dx, stage.clientWidth));
   };
   stage.addEventListener('pointerup', (e) => end(e, false));
