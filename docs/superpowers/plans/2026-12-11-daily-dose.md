@@ -657,7 +657,9 @@ test('delete current deck picks next by name', async () => {
 - Consumes: `getSettings`, `getOrCreateDose`, `startListSession`, `getSession`, `saveSession`, `toggleStar`, `getCards`, `listDecks` (Task 6), `esc`
 - Produces (`card.js`):
   - `cardHtml(card: StoredCard, { face: 'study' | 'quiz-front' | 'quiz-revealed', direction: 'front'|'back' }) -> string`
-    - study: front, pos 배지, pron, 🔊, ⭐, back, "더 보기" 접힘 영역(forms, collocations, example + example_ko, nuance, note 중 값 있는 것만. 모두 비면 "더 보기" 없음)
+    - study: front, pos 배지, pron, 🔊, ⭐, back, 구분선, **상세 블록을 처음부터 펼친 상태로** (forms, collocations, example + example_ko, nuance, note 중 값 있는 것만. 모두 비면 구분선도 없음). 더 보기 버튼 없음
+    - quiz-revealed: 뜻(크게) + `더 보기` 버튼 + 접힌 상세 블록 (같은 상세 블록 HTML을 재사용하는 내부 함수 `detailHtml(card)` 하나로)
+    - 카드 본문은 카드 안에서 세로 스크롤 (design-system 6.1)
     - `wrong` 카드는 front 옆 **틀림** 배지 (글자)
     - 빈 필드 줄은 출력하지 않는다
   - `bindSwipe(el: HTMLElement, { onPrev, onNext }) -> void`
@@ -666,9 +668,9 @@ test('delete current deck picks next by name', async () => {
 
 - [ ] **Step 2: 학습 화면 `#/study/run/:kind`** — `cardIds[studyIndex]` 카드 표시, 아래 `3 / 10`, 이전/다음 버튼(44pt). 이동할 때마다 `saveSession({...s, studyIndex})`. 마지막 카드에서 다음 → `studyDone: true` 저장 후 "퀴즈 풀기 ▶" (→ `#/quiz/run/:kind`) 화면. ⭐ 탭 → `toggleStar`
 
-- [ ] **Step 3: 모션·제스처** — `apple-design` skill을 호출해 카드 스와이프(손가락을 따라 움직이고, 놓으면 속도·거리로 다음/원위치 결정, 스프링 복귀), "더 보기" 펼침, 시트 등장 모션을 정한다. pointer events로 구현, 세로 스크롤과 충돌하지 않게 가로 이동이 우세할 때만 스와이프. `prefers-reduced-motion: reduce`면 페이드만. 시간 범위는 `docs/design-system.md` 7장 안에서 정하고, 정한 값을 그 문서 7장에 기록한다. 카드 레이아웃은 6.1장
+- [ ] **Step 3: 모션·제스처** — `apple-design` skill을 호출해 카드 스와이프(손가락을 따라 움직이고, 놓으면 속도·거리로 다음/원위치 결정, 스프링 복귀), 퀴즈 뒤집기·더 보기 펼침, 시트 등장 모션을 정한다. pointer events로 구현. 학습 카드는 안에서 세로 스크롤되므로 `touch-action: pan-y`로 두고, 가로 이동이 세로보다 클 때만 스와이프로 판단한다. 카드가 바뀌면 카드 스크롤을 맨 위로. `prefers-reduced-motion: reduce`면 페이드만. 시간 범위는 `docs/design-system.md` 7장 안에서 정하고, 정한 값을 그 문서 7장에 기록한다. 카드 레이아웃은 6.1장
 
-- [ ] **Step 4: 브라우저 확인** — Expected: sample 덱에서 학습 시작, 스와이프와 버튼 이동, 앱 새로고침 후 같은 카드에서 이어짐, 빈 필드 숨김, ⭐ 토글 후 첫 화면 ⭐ 개수 변화
+- [ ] **Step 4: 브라우저 확인** — Expected: sample 덱에서 학습 시작, 모든 필드가 찬 카드에서 상세 블록이 처음부터 보이고 카드 안에서 세로 스크롤됨(세로로 밀 때 카드가 넘어가지 않음), 스와이프와 버튼 이동, 앱 새로고침 후 같은 카드에서 이어짐, 빈 필드 숨김, ⭐ 토글 후 첫 화면 ⭐ 개수 변화
 
 - [ ] **Step 5: Commit** — `git commit -m "feat: study tab"`
 
