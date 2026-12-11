@@ -27,7 +27,7 @@
 - CSV에서 온 문자열은 HTML에 넣기 전에 반드시 `esc()`로 이스케이프
 - 터치 영역 44pt 이상, 본문 17px, `prefers-reduced-motion` 존중, 상태를 색만으로 구분하지 않기
 - UI 문구는 한국어
-- 화면 코드는 `docs/design-system.md`의 CSS 변수만 쓴다. hex 값·px 크기를 컴포넌트에 직접 쓰지 않는다. 구조 아이콘은 이모지 대신 인라인 SVG (`js/screens/icons.js`)
+- 화면 코드는 `docs/design-system.md`의 CSS 변수만 쓴다. hex 값·px 크기를 컴포넌트에 직접 쓰지 않는다. 구조 아이콘은 `js/screens/icons.js`의 `icon()`만 쓰고, 화면 문구에 이모지를 쓰지 않는다 (design-system 5장)
 - 명령은 Windows PowerShell 기준. 테스트: `npm test`
 - **하드코딩 금지:** 조정 가능한 값은 `js/config.js` 한 곳에만 둔다 (목표량 범위·단계·처음 값, 백업 알림 일수, 발음 언어, DB 이름·버전, 캐시 이름 접두어). 다른 파일은 이 값을 import해서 쓰고 숫자·문자열을 다시 적지 않는다. CSV 필드 목록은 `csv.js`의 `FIELDS` 하나로, 화면 표시·백업 검증도 이것을 쓴다
 - **버전은 한 곳:** `VERSION`은 `sw.js`에만 둔다. 설정 화면은 service worker에 `postMessage('version')`으로 물어서 표시한다. `js/version.js`는 만들지 않는다 (설계 문서 10장의 두 곳 정의를 대체)
@@ -87,7 +87,7 @@ js/screens/quiz.js
 js/screens/settings.js
 js/screens/card.js           학습·퀴즈 공용 카드 HTML, 스와이프
 js/screens/common.js         공용: 세션 목록 화면(Dose/❌/⭐), 확인 시트, 목표량 스테퍼
-js/screens/icons.js          인라인 SVG 아이콘 문자열 (design-system 5장)
+js/screens/icons.js          Lucide SVG 아이콘 12개 + icon() (이미 작성됨, design-system 5장)
 decks/index.json
 decks/sample.csv
 tests/csv.test.js, html.test.js, dose.test.js, deck.test.js, backup.test.js, store.test.js, assets.test.js
@@ -599,7 +599,7 @@ test('delete current deck picks next by name', async () => {
 ### Task 7: 디자인 시스템 + 앱 셸 + 첫 실행
 
 **Files:**
-- Create: `index.html`, `css/tokens.css`, `css/app.css`, `js/router.js`, `js/app.js`, `js/screens/common.js`, `js/screens/icons.js`, `js/screens/onboarding.js`
+- Create: `index.html`, `css/tokens.css`, `css/app.css`, `js/router.js`, `js/app.js`, `js/screens/common.js`, `js/screens/onboarding.js` (`js/screens/icons.js`는 이미 있음)
 
 **Interfaces:**
 - Consumes: `getSettings`, `setSetting` (Task 6)
@@ -609,7 +609,7 @@ test('delete current deck picks next by name', async () => {
   - 각 화면 모듈: `export async function render(root: HTMLElement, params) -> void`
   - `app.js`: `refreshHeader({ back?: { label, path } })` export. 덱 선택 드롭다운(학습·퀴즈 탭 첫 화면만, 값은 덱 ID, 바꾸면 `setSetting('currentDeck', id)` 후 다시 그리기), ⚙️ 점. `back`이 있으면 덱 선택 대신 왼쪽에 `‹ {label}` 뒤로 가기 버튼 (홈 화면 앱에는 브라우저 뒤로 가기가 없다). 하위 화면(`run`, 결과, 설정)은 모두 `back`을 넘긴다
 
-- [ ] **Step 1: 디자인 토큰과 아이콘** — `docs/design-system.md` 2~4장의 토큰을 그대로 `css/tokens.css`에 CSS 변수로 옮긴다 (라이트 `:root`, 다크 `[data-theme="dark"]`와 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }`). 5장의 아이콘을 `js/screens/icons.js`에 만든다. 6장 컴포넌트(버튼, 탭 바, 헤더, 시트, 토스트, 스테퍼)의 기본 스타일을 `css/app.css`에 넣는다. 토큰을 바꿔야 하면 문서를 먼저 고친다
+- [ ] **Step 1: 디자인 토큰과 아이콘** — `docs/design-system.md` 2~4장의 토큰을 그대로 `css/tokens.css`에 CSS 변수로 옮긴다 (라이트 `:root`, 다크 `[data-theme="dark"]`와 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }`). 아이콘은 이미 있는 `js/screens/icons.js`의 `icon(name, {filled})`를 쓴다 (5장 표의 키만). 6장 컴포넌트(버튼, 탭 바, 헤더, 시트, 토스트, 스테퍼)의 기본 스타일을 `css/app.css`에 넣는다. 토큰을 바꿔야 하면 문서를 먼저 고친다
 
 - [ ] **Step 2: `index.html` 작성** — head에 `viewport` (`width=device-width, initial-scale=1, viewport-fit=cover`), `apple-mobile-web-app-capable=yes`, `apple-mobile-web-app-status-bar-style=default`, `apple-touch-icon` → `./icons/icon-180.png`, `manifest` → `./manifest.webmanifest`, `theme-color`. body: 헤더(덱 선택 `<select>`, ⚙️ 버튼 `aria-label="설정"`), `<main id="view">`, 하단 `<nav>` 탭 3개(`aria-current`), `<script type="module" src="./js/app.js">`. 하단 탭과 헤더는 `env(safe-area-inset-*)` 여백
 
@@ -664,7 +664,7 @@ test('delete current deck picks next by name', async () => {
     - 빈 필드 줄은 출력하지 않는다
   - `bindSwipe(el: HTMLElement, { onPrev, onNext }) -> void`
 
-- [ ] **Step 1: 학습 탭 첫 화면** — `common.js`의 `sessionHome(root, {mode: 'study'})`을 구현한다. spec 6.1 스케치. 덱 없음 → "덱 탭에서 덱을 추가하세요"와 덱 탭 버튼. Dose 없음(`getOrCreateDose` → null) → "덱 완료 🎉" + 처음부터 다시 버튼(`resetDeck` 확인 시트 재사용). ❌·⭐ 줄: 현재 개수, 진행 중 세션이 있으면 "이어하기 3/8", 0장이면 비활성
+- [ ] **Step 1: 학습 탭 첫 화면** — `common.js`의 `sessionHome(root, {mode: 'study'})`을 구현한다. spec 6.1 스케치. 덱 없음 → "덱 탭에서 덱을 추가하세요"와 덱 탭 버튼. Dose 없음(`getOrCreateDose` → null) → "덱 완료" + 처음부터 다시 버튼(`resetDeck` 확인 시트 재사용). ❌·⭐ 줄: 현재 개수, 진행 중 세션이 있으면 "이어하기 3/8", 0장이면 비활성
 
 - [ ] **Step 2: 학습 화면 `#/study/run/:kind`** — `cardIds[studyIndex]` 카드 표시, 아래 `3 / 10`, 이전/다음 버튼(44pt). 이동할 때마다 `saveSession({...s, studyIndex})`. 마지막 카드에서 다음 → `studyDone: true` 저장 후 "퀴즈 풀기 ▶" (→ `#/quiz/run/:kind`) 화면. ⭐ 탭 → `toggleStar`
 
