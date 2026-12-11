@@ -2,14 +2,14 @@ import { SWIPE } from '../config.js';
 import { esc } from '../html.js';
 import { icon } from './icons.js';
 
-const row = (label, body) => `<div class="d-row"><dt>${label}</dt><dd>${body}</dd></div>`;
+const row = (label, body, cls = '') => `<div class="d-row${cls}"><dt>${label}</dt><dd>${body}</dd></div>`;
 
-// One detail block for study and quiz; empty string when every field is empty (no divider either).
+// One detail block for study and quiz: the example first and larger, then the secondary rows.
+// Collocations stay in the data but are not shown (redesign-1). Empty string when every field is empty.
 export function detailHtml(c) {
   const rows = [
+    (c.example || c.example_ko) && row('예문', `${c.example ? `<p class="ex" lang="en">${esc(c.example)}</p>` : ''}${c.example_ko ? `<p class="muted">${esc(c.example_ko)}</p>` : ''}`, ' example'),
     c.forms?.length && row('변형', esc(c.forms.join(' · '))),
-    c.collocations?.length && row('짝꿍', c.collocations.map((x) => `<div>${esc(x)}</div>`).join('')),
-    (c.example || c.example_ko) && row('예문', `${c.example ? `<div>${esc(c.example)}</div>` : ''}${c.example_ko ? `<div class="muted">${esc(c.example_ko)}</div>` : ''}`),
     c.nuance && row('뉘앙스', esc(c.nuance)),
     c.note && row('메모', esc(c.note)),
   ].filter(Boolean);
@@ -19,9 +19,10 @@ export function detailHtml(c) {
 export const starHtml = (c) => `<button type="button" class="icon-btn star" data-act="star" aria-pressed="${!!c.starred}" aria-label="별표">${icon('star', { filled: !!c.starred })}</button>`;
 export function setStar(btn, on) { btn.setAttribute('aria-pressed', on); btn.innerHTML = icon('star', { filled: on }); }
 
-const wordHead = (c, { word = c.front, stars = true } = {}) => `<div class="card-head">
-  <div class="word-line"><h2 class="word">${esc(word)}</h2>${c.pos ? `<span class="pos">${esc(c.pos)}</span>` : ''}${c.status === 'wrong' ? '<span class="badge">틀림</span>' : ''}</div>
-  ${stars ? starHtml(c) : ''}</div>`;
+const wrongBadge = (c) => (c.status === 'wrong' ? '<span class="badge">틀림</span>' : '');
+// "v. · n." or "v., n." becomes one badge per part of speech, under the word
+const posHtml = (c) => (c.pos ? c.pos.split(/\s*[·,/|]\s*/).filter(Boolean).map((p) => `<span class="pos">${esc(p)}</span>`).join('') : '');
+const subLine = (inner) => (inner ? `<div class="word-sub">${inner}</div>` : '');
 const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>
   <button type="button" class="icon-btn" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button></div>`;
 
@@ -29,18 +30,22 @@ const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">
 export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   const detail = detailHtml(c);
   if (face === 'study') {
-    return `<article class="card" tabindex="-1">${wordHead(c)}${pronLine(c, ttsOk)}<p class="meaning">${esc(c.back)}</p>${detail ? `<hr>${detail}` : ''}</article>`;
+    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${subLine(posHtml(c) + wrongBadge(c))}</div>${starHtml(c)}</div>
+      ${pronLine(c, ttsOk)}<p class="meaning">${esc(c.back)}</p><hr>${detail}</article>`;
   }
+  // quiz: only the prompt, centered; the answer appears under it; details sit below the first screen and are reached by scrolling
   const meaningFirst = direction === 'back';
+  const top = `<div class="card-top">${wrongBadge(c)}${starHtml(c)}</div>`;
   if (face === 'quiz-front') {
     // meaning-first hides the word and its speaker so the answer cannot be heard
-    const head = meaningFirst ? wordHead(c, { word: c.back }) : wordHead(c) + pronLine(c, ttsOk);
-    return `<article class="card" tabindex="-1">${head}<button type="button" class="reveal" data-act="reveal" aria-label="${meaningFirst ? '단어' : '뜻'} 보기">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</button></article>`;
+    return `<article class="card quiz" tabindex="-1">${top}<button type="button" class="qa" data-act="reveal">
+      <span class="word">${esc(meaningFirst ? c.back : c.front)}</span><span class="sr-only">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</span></button></article>`;
   }
-  const more = detail ? `<button type="button" class="btn text more" data-act="more" aria-expanded="false">더 보기 ${icon('chevronDown')}</button><div class="more-body" hidden>${detail}</div>` : '';
-  const word = wordHead(c, { word: c.front }) + pronLine(c, ttsOk);
-  const meaning = `<p class="meaning big">${esc(c.back)}</p>`;
-  return `<article class="card" tabindex="-1">${meaningFirst ? `<div class="rv">${word}</div>${meaning}` : `${word}<div class="rv">${meaning}</div>`}${more ? `<div class="rv">${more}</div>` : ''}</article>`;
+  const word = `<h2 class="word">${esc(c.front)}</h2>${subLine(posHtml(c))}${c.pron || ttsOk ? pronLine(c, ttsOk) : ''}`;
+  const meaning = `<p class="word">${esc(c.back)}</p>`;
+  const [q, a] = meaningFirst ? [meaning, word] : [word, meaning];
+  const hint = detail ? `<span class="scroll-hint" aria-hidden="true">${icon('chevronDown')}</span>` : '';
+  return `<article class="card quiz" tabindex="-1">${top}<div class="qa"><div class="qa-main"><div class="qa-part">${q}</div><div class="qa-part rv">${a}</div></div>${hint}</div>${detail}</article>`;
 }
 
 const ms = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * 1000;

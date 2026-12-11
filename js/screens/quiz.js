@@ -23,14 +23,14 @@ export async function render(root, params) {
   const begin = async (base) => { s = startQuiz(base); await saveSession(s); };
   if (!s.quiz) await begin(s);
 
-  let card, revealed = false, open = false;
+  let card, revealed = false;
   const stage = () => root.querySelector('.stage');
 
   function draw(animate) {
     if (quizDone(s)) { result(); return; }
     const { order, index } = s.quiz;
     card = cards.get(order[index]);
-    revealed = open = false;
+    revealed = false;
     root.innerHTML = `<div class="run"><div class="stage">${cardHtml(card, { face: 'quiz-front', direction, ttsOk })}</div>
       <div class="pager"><span class="count" aria-live="polite">${index + 1} / ${order.length}</span></div>
       <div class="grade-bar"><button class="grade wrong" data-act="wrong">틀렸다</button><button class="grade right" data-act="right">맞았다</button></div></div>`;
@@ -56,14 +56,6 @@ export async function render(root, params) {
       stage().firstElementChild.focus({ preventScroll: true });
       reveal(stage().querySelectorAll('.rv'));
       if (direction === 'back') auto();
-    },
-    more(e) {
-      const btn = e.target.closest('[data-act="more"]'), body = root.querySelector('.more-body');
-      open = !open;
-      btn.setAttribute('aria-expanded', open);
-      btn.firstChild.nodeValue = open ? '접기 ' : '더 보기 ';
-      body.hidden = !open;
-      if (open) reveal([body]);
     },
     speak() { speak(card.front); },
     async star(e) {
