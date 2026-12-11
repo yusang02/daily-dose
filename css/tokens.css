@@ -4,7 +4,7 @@
   --text: #13263B; --text-2: #475B6E; --sep: #C9D8E2;
   --accent: #2D5B86;
   --right: #24734A; --wrong: #B0450D; --on-status: #FFFFFF;
-  --star: #8A6100; --scrim: rgb(0 0 0 / .32); --shadow-float: 0 2px 12px rgb(19 38 59 / .18);
+  --star: #8A6100; --scrim: rgb(0 0 0 / .32);
 
   --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --type-word: 700 calc(40rem / 17)/1.15 var(--font);
@@ -32,7 +32,7 @@
   --text: #EAF2F8; --text-2: #A7BACA; --sep: #2C3B4B;
   --accent: #95BDD7;
   --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620;
-  --star: #F9E8A2; --scrim: rgb(0 0 0 / .56); --shadow-float: 0 2px 12px rgb(0 0 0 / .5);
+  --star: #F9E8A2; --scrim: rgb(0 0 0 / .56);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -41,7 +41,7 @@
     --text: #EAF2F8; --text-2: #A7BACA; --sep: #2C3B4B;
     --accent: #95BDD7;
     --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620;
-    --star: #F9E8A2; --scrim: rgb(0 0 0 / .56); --shadow-float: 0 2px 12px rgb(0 0 0 / .5);
+    --star: #F9E8A2; --scrim: rgb(0 0 0 / .56);
     color-scheme: dark;
   }
 }

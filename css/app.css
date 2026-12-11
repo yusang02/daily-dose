@@ -76,13 +76,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .list.inset > .row[data-deck] { padding-top: var(--space-2); padding-bottom: var(--space-4); }
 .row[data-deck] .icon-btn { margin-right: calc(var(--space-3) * -1); color: var(--text-2); }
 .row[data-deck] .caption { font-variant-numeric: tabular-nums; }
-/* sticky at the end of the decks view: floats above the tab bar, and its own box keeps the last row from being covered */
-#view:has(.fab) { display: flex; flex-direction: column; }
-.fab { position: sticky; bottom: 0; margin-top: auto; align-self: center; display: flex; align-items: center; gap: var(--space-1);
-  min-height: var(--tap); padding: 0 var(--space-5) 0 var(--space-4); border-radius: var(--tap); background: var(--fill); color: var(--text);
-  font: var(--type-callout); font-weight: 600; box-shadow: var(--shadow-float); transition: transform var(--dur-press); }
-.fab:active { transform: scale(.96); }
-.fab .icon { width: var(--icon-s); height: var(--icon-s); }
+/* decks view fills the scroll area: with few decks the import button sits at the bottom, with many it follows the list */
+#view:has(.import-wrap) { display: flex; flex-direction: column; }
+.import-wrap { margin-top: auto; padding-top: var(--space-5); display: flex; justify-content: center; }
+.import-btn { display: flex; align-items: center; gap: var(--space-1); min-height: var(--tap); padding: 0 var(--space-5) 0 var(--space-4);
+  border-radius: var(--tap); background: var(--fill); color: var(--text); font: var(--type-callout); font-weight: 600; transition: transform var(--dur-press); }
+.import-btn:active { transform: scale(.96); }
+.import-btn .icon { width: var(--icon-s); height: var(--icon-s); }
 
 /* sheet */
 .sheet-root { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; }

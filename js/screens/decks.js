@@ -38,7 +38,7 @@ export async function render(root) {
     <div class="section-title">내 덱</div>
     ${decks.length ? `<div class="list inset">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
     <div class="section-title">기본 덱</div><div class="list inset" id="repo"><p class="row muted">불러오는 중</p></div></div>
-    <button class="fab" data-act="import">${icon('plus')}CSV 가져오기</button>
+    <div class="import-wrap"><button class="import-btn" data-act="import">${icon('plus')}CSV 가져오기</button></div>
     <input type="file" id="csv-file" accept=".csv,text/csv" hidden>`;
   const byId = new Map(decks.map((d) => [d.id, d]));
   root.querySelectorAll('.row[data-deck]').forEach((el) => {
