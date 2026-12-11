@@ -66,7 +66,8 @@
 | `--type-callout` | 15px / 1.45 / 400 | 상세 블록 내용 (변형, 짝꿍, 예문, 뉘앙스, 메모) |
 | `--type-caption` | 13px / 1.35 / 500 | 카운트 `3 / 10`, 배지, 진행 글자 |
 
-- 크기는 `rem`으로 쓰고 `html { font-size: 100% }`. 사용자가 브라우저 글자 크기를 키우면 함께 커진다
+- 크기는 `rem`으로 쓰고 `html { font-size: 106.25%; font: -apple-system-body }`. 1rem = 본문 17px. iOS에서는 설정 → 손쉬운 사용 → 더 큰 텍스트(Dynamic Type)를 따라 함께 커지고, `-apple-system-body`를 모르는 브라우저는 17px에 머문다
+- 토큰 크기는 px÷17로 적는다: `calc(34rem / 17)` = 기본 글자 크기에서 34px
 - 긴 단어·구동사: `--type-word`는 `overflow-wrap: anywhere`, 두 줄까지 허용하고 줄어들게 하지 않는다
 - 발음 기호 `pron`은 `--type-body` + `--text-2`. 예문 번역 `example_ko`는 `--type-callout` + `--text-2`
 - 12px 미만 글자는 쓰지 않는다
@@ -81,13 +82,13 @@
 | `--radius-l` | 22px (카드, 시트 위쪽) |
 | `--tap` | 44px (모든 터치 영역 최소) |
 | `--icon` | 24px (아이콘), 탭 바 아이콘 26px |
-| `--tabbar-h` | 49px + `env(safe-area-inset-bottom)` |
+| `--tabbar-h` | 49px + `env(safe-area-inset-bottom)` (최소 높이, 큰 글자에서는 늘어난다) |
 | `--header-h` | 52px (헤더 최소 높이, 위쪽 safe area 별도) |
 | `--btn-h` | 50px (기본 버튼 높이) |
 | `--grade-h` | 52px (채점 버튼 높이) |
 | `--dot` | 8px (백업 알림 점) |
 | `--bar-h` | 8px (진행 막대 높이) |
-| `--icon-s` | 1.25rem (글자 옆 작은 아이콘) |
+| `--icon-s` | `calc(20rem / 17)` (글자 옆 작은 아이콘, 기본 20px) |
 | `--hairline` | 1px (구분선) |
 | `--border` | 1.5px (틀림 배지 테두리) |
 | `--border-strong` | 2px (포커스 링, 강조 테두리) |

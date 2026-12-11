@@ -53,7 +53,7 @@ export async function render(root, params) {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'prev' || act === 'next') swipe.go(act === 'next' ? 1 : -1);
     else if (act === 'speak') speak(cardNow().front);
-    else if (act === 'again') { save({ studyIndex: 0, studyDone: false }); draw(); }
+    else if (act === 'again') { save({ studyIndex: 0, studyDone: false }); draw(); stageCard().focus({ preventScroll: true }); }
     else if (act === 'star') {
       const c = cardNow(), btn = e.target.closest('[data-act="star"]');
       try { c.starred = await toggleStar(c.id); setStar(btn, c.starred); } catch { showToast('별표를 바꾸지 못했어요'); }

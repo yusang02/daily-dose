@@ -1,4 +1,5 @@
-html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+/* 1rem = body 17px; on iOS it follows Dynamic Type (Larger Text). Other browsers drop the font line and keep 17px. */
+html { font-size: 106.25%; font: -apple-system-body; -webkit-text-size-adjust: 100%; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: var(--type-body); }
 button, input, select { font: inherit; color: inherit; }
@@ -14,7 +15,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #view { flex: 1; overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-left)); }
 #tabbar { flex: none; display: flex; background: var(--surface); border-top: var(--hairline) solid var(--sep);
-  height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom); }
+  min-height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom); }
 #tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
   color: var(--text-2); text-decoration: none; font: var(--type-caption); min-height: var(--tap); }
 #tabbar a .icon { width: var(--icon-tab); height: var(--icon-tab); }
@@ -26,7 +27,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .deck-select { position: relative; display: flex; align-items: center; min-height: var(--tap); max-width: 70vw; color: var(--text); font: var(--type-body); font-weight: 600; }
 .deck-select select { appearance: none; background: none; border: 0; padding: 0 var(--space-5) 0 0; min-height: var(--tap); max-width: 100%; text-overflow: ellipsis; font-weight: 600; }
 .deck-select .icon { position: absolute; right: 0; pointer-events: none; width: var(--icon-s); height: var(--icon-s); }
-.back-btn { display: flex; align-items: center; min-height: var(--tap); color: var(--accent); font: var(--type-body); padding-right: var(--space-3); }
+.back-btn { display: flex; text-decoration: none; align-items: center; min-height: var(--tap); color: var(--accent); font: var(--type-body); padding-right: var(--space-3); }
 .icon-btn { position: relative; width: var(--tap); height: var(--tap); display: grid; place-items: center; border-radius: 50%; color: var(--text); }
 .icon-btn:active, .btn:active { background-color: var(--surface-2); }
 .dot { position: absolute; top: var(--space-2); right: var(--space-2); width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--wrong); }
@@ -134,7 +135,7 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .d-row dt { font: var(--type-caption); color: var(--text-2); padding-top: .15em; }
 .d-row dd { margin: 0; font: var(--type-callout); overflow-wrap: anywhere; }
 .reveal { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--text-2); font: var(--type-callout); min-height: var(--tap); }
-.more { width: 100%; justify-content: flex-start; padding: 0; gap: var(--space-1); }
+.btn.more { width: 100%; justify-content: flex-start; padding: 0; gap: var(--space-1); }
 .more .icon { width: var(--icon-s); height: var(--icon-s); transition: transform var(--dur-flip) var(--ease-settle); }
 .more[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .pager { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--space-5); min-height: var(--tap); }

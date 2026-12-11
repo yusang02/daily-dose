@@ -126,7 +126,9 @@ export async function sessionHome(root, { mode }) {
     const link = e.target.closest('a[data-kind]');
     if (link) { // pressing a list row takes the snapshot now (spec 5.4)
       e.preventDefault();
-      try { await startListSession(deck.id, link.dataset.kind); } catch { showToast('처리하지 못했어요'); return; }
+      let started;
+      try { started = await startListSession(deck.id, link.dataset.kind); } catch { showToast('처리하지 못했어요'); return; }
+      if (!started) { sessionHome(root, { mode }); return; } // list emptied meanwhile: redraw shows the row as empty
       location.hash = link.getAttribute('href');
       return;
     }
