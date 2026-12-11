@@ -102,8 +102,8 @@ export const nextDose = (deckId) => db.tx(['cards', 'sessions', 'settings'], 're
 
 export const startListSession = (deckId, kind) => db.tx(['cards', 'sessions'], 'readwrite', async (s) => {
   const old = await db.req(s.sessions.get(sessionKey(deckId, kind)));
-  // keep only a snapshot the user already started (study done counts: it hands off to the quiz); anything else is retaken now
-  if (old && (old.quiz ? !quizDone(old) : old.studyIndex > 0 || old.studyDone)) return old;
+  // keep only a snapshot in progress (quiz running, or study begun and not finished); anything else is retaken now. The study->quiz handoff reuses the saved session via loadRun, not this.
+  if (old && (old.quiz ? !quizDone(old) : old.studyIndex > 0 && !old.studyDone)) return old;
   const ids = (await deckCards(s, deckId)).filter((c) => (kind === 'wrong' ? c.status === 'wrong' : c.starred)).map((c) => c.id);
   return ids.length ? put(s.sessions, newSession(deckId, kind, ids)) : null;
 });

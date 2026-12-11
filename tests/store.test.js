@@ -144,11 +144,14 @@ test('list sessions: unstarted or finished snapshots are retaken at press time',
   assert.equal(a.cardIds.length, 1);
   await store.toggleStar(cs[1].id);
   assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // stale unstarted snapshot replaced
-  await store.saveSession({ ...(await store.getSession(id, 'starred')), studyDone: true });
-  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // study finished = in progress (quiz handoff)
-  await store.saveSession(startQuiz(await store.getSession(id, 'starred')));
+  await store.saveSession({ ...(await store.getSession(id, 'starred')), studyIndex: 1 });
   await store.toggleStar(cs[2].id);
-  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // quiz running: kept
+  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // study in progress: kept
+  await store.saveSession({ ...(await store.getSession(id, 'starred')), studyDone: true });
+  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 3); // study finished: rebuilt on next entry
+  await store.saveSession(startQuiz(await store.getSession(id, 'starred')));
+  await store.toggleStar(cs[3].id);
+  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 3); // quiz running: kept
 });
 
 test('resetDeck clears progress and sessions, keeps stars', async () => {
