@@ -174,6 +174,13 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .grade.wrong { background: var(--surface); color: var(--wrong); border: var(--border-strong) solid var(--wrong); }
 .grade.right { background: var(--right); color: var(--on-status); }
 .grade:disabled { opacity: .4; }
+.grade { display: grid; place-items: center; }
+.grade .icon { width: var(--grade-icon); height: var(--grade-icon); stroke-width: var(--grade-stroke); }
+/* result line: small O / X before each number, the words stay for screen readers */
+.result .mark { display: inline-flex; vertical-align: -0.1em; }
+.result .mark .icon { width: 0.9em; height: 0.9em; stroke-width: var(--grade-stroke); }
+.mark.right { color: var(--right); }
+.mark.wrong { color: var(--wrong); }
 .result { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--space-3); }
 .result .title { text-align: center; margin: 0 0 var(--space-4); }
 .score { position: relative; display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
@@ -188,8 +195,6 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 /* rolling numbers: fixed-width digits so the line does not jump */
 .num { font-variant-numeric: tabular-nums; }
 .num-v { display: inline-block; }
-.grade { position: relative; }
-.grade-mark { position: absolute; left: var(--space-4); top: 50%; translate: 0 -50%; display: flex; opacity: 0; }
 
 /* toast */
 .toast { position: fixed; left: var(--space-4); right: var(--space-4); bottom: calc(var(--tabbar-h) + var(--space-3)); z-index: 20;

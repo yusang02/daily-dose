@@ -74,13 +74,12 @@ export function enterCard(card, dir) {
   return card.animate([from, { opacity: 1, transform: 'none' }], { duration: ms('--dur-swipe-in'), easing: css('--ease-settle') });
 }
 
-// Grading is saved right away; this is decoration only. Right: pop + check mark. Wrong: short shake.
+// Grading is saved right away; this is decoration only. Right: pop. Wrong: short shake. Reduced motion: the O / X blinks.
 export function gradeFx(btn, result) {
   const opts = { duration: ms('--dur-grade'), easing: css('--ease-spring') };
-  if (result === 'right') {
-    btn.querySelector('.grade-mark').animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: ms('--dur-grade') * 2 });
-    if (!reduced()) btn.animate([{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.4 }, { transform: 'none' }], opts);
-  } else if (!reduced()) {
+  if (reduced()) btn.querySelector('.icon').animate([{ opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }], { duration: ms('--dur-grade') });
+  else if (result === 'right') btn.animate([{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.4 }, { transform: 'none' }], opts);
+  else {
     btn.animate(['0', '-0.4rem', '0.4rem', '-0.25rem', '0.15rem', '0'].map((x) => ({ transform: `translateX(${x})` })), { ...opts, easing: 'ease-out' });
   }
 }

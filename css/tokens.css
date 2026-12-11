@@ -19,7 +19,7 @@
   --radius-s: 8px; --radius-m: 14px; --radius-l: 22px;
   --tap: 44px; --icon: 24px; --icon-tab: 26px;
   --tabbar-h: calc(49px + env(safe-area-inset-bottom));
-  --header-h: 52px; --btn-h: 50px; --grade-h: 52px; --dot: 8px; --bar-h: 8px; --icon-s: calc(20rem / 17);
+  --header-h: 52px; --btn-h: 50px; --grade-h: 52px; --grade-icon: 30px; --grade-stroke: 3.25; --dot: 8px; --bar-h: 8px; --icon-s: calc(20rem / 17);
   --hairline: 1px; --border: 1.5px; --border-strong: 2px; --sheet-max: 85vh;
   --dur-press: .1s; --dur-open: .3s; --dur-close: .22s;
   --dur-swipe-out: .14s; --dur-swipe-in: .16s; --dur-flip: .24s;

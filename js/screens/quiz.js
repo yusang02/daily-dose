@@ -39,7 +39,7 @@ export async function render(root, params) {
       mounted = true;
       root.innerHTML = `<div class="run"><div class="stage">${front}</div>
       <div class="pager"><span class="count" aria-live="polite">${numHtml(index + 1)} / ${order.length}</span></div>
-      <div class="grade-bar"><button class="grade wrong" data-act="wrong">틀렸다</button><button class="grade right" data-act="right"><span class="grade-mark">${icon('quiz')}</span>맞았다</button></div></div>`;
+      <div class="grade-bar"><button class="grade wrong" data-act="wrong" aria-label="틀렸다">${icon('gradeX')}</button><button class="grade right" data-act="right" aria-label="맞았다">${icon('gradeO')}</button></div></div>`;
     }
     if (animate) { enterCard(stage().firstElementChild, 1); stage().firstElementChild.focus({ preventScroll: true }); }
     if (direction === 'front') auto(); // meaning-first: stay silent until revealed
@@ -53,7 +53,7 @@ export async function render(root, params) {
     const pct = (n) => (total ? (n / total) * 100 : 0);
     mounted = false;
     root.innerHTML = `<div class="run"><div class="result"><div class="score">${all ? '<div class="burst" aria-hidden="true">' + '<i></i>'.repeat(8) + '</div>' : ''}
-      <h2 class="title" tabindex="-1">맞았다 ${numHtml(0)} · 틀렸다 ${numHtml(0)}</h2>
+      <h2 class="title" tabindex="-1"><span class="mark right">${icon('gradeO')}</span><span class="sr-only">맞았다</span> ${numHtml(0)} · <span class="mark wrong">${icon('gradeX')}</span><span class="sr-only">틀렸다</span> ${numHtml(0)}</h2>
       <span class="bar" aria-hidden="true"><span class="bar-fill"><span class="bar-right" style="width:${pct(right)}%"></span><span class="bar-wrong" style="width:${pct(wrong)}%"></span></span></span>
       ${all ? '<p class="muted">모두 맞았어요</p>' : ''}</div>
       <p class="muted" role="status" id="msg"></p>
