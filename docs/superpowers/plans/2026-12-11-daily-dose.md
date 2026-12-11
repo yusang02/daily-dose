@@ -21,6 +21,7 @@
 - CSV 필드: `front`, `back` 필수. 선택: `pron`, `pos`, `forms`, `collocations`, `example`, `example_ko`, `nuance`, `note`. `forms`, `collocations`는 `|` 구분
 - 카드 상태: `new` / `wrong` / `right`, 별도 `starred`. 어디서든 맞았다 → `right`, 틀렸다 → `wrong`
 - 하루 목표량 N: 5~50, 첫 실행 때 묻고 설정에서 변경
+- 확장성: 모든 레코드(`decks`, `cards`, `sessions`, `settings`)에 `updatedAt`(ms). store가 쓰기 전에 한 곳에서 넣는다. 화면과 순수 함수는 신경 쓰지 않는다 (설계 문서 8장, 17장)
 - IndexedDB 이름 `daily-dose`, 버전 1, store: `decks`, `cards`, `sessions`, `settings`. 덱은 내부 ID(`crypto.randomUUID()`)로 구분하고 이름은 표시용(1~40자, 대소문자 무시로 중복 판단)
 - 백업 JSON: `app: "daily-dose"`, `schema: 1`
 - 캐시 이름 `daily-dose-${VERSION}`, 시작 `VERSION = 'v1'`
@@ -507,7 +508,9 @@ Expected: 마지막 줄이 `{key: 't', value: 1}`. Application 탭 → IndexedDB
   - `exportAll() -> object` (`makeBackup`) 후 `lastBackupAt` 저장은 화면에서 공유 성공 시 `setSetting`
   - `restoreAll(backup) -> void` 검증 통과한 객체만 받는다. 모든 store를 비우고 채우기, **한 트랜잭션**
 
-store 테스트를 위해 `js/store.js`는 `tx`, `req`를 `./db.js`에서 직접 import하지 않고 `export function useDb({ tx, req })`로 주입받을 수 있게 한다. 기본값은 `db.js`의 것. `tests/fake-db.js`는 `Map` 기반으로 `tx`, `req`와 `get/put/delete/getAll/index('deck').getAll/clear`만 흉내 낸다 (`req`는 값을 그대로 resolve).
+`updatedAt`: store 안의 모든 쓰기는 내부 함수 `put(objectStore, record)` 하나를 거치고, 이 함수가 `{ ...record, updatedAt: now() }`로 저장한다. `now`는 기본 `Date.now`, 테스트를 위해 `useDb({ tx, req, now })`로 바꿀 수 있다. 설정은 `{ key, value, updatedAt }`로 저장한다. 순수 함수(Task 1~4)는 `updatedAt`을 모른다.
+
+store 테스트를 위해 `js/store.js`는 `tx`, `req`를 `./db.js`에서 직접 import하지 않고 `export function useDb({ tx, req, now })`로 주입받을 수 있게 한다. 기본값은 `db.js`의 것. `tests/fake-db.js`는 `Map` 기반으로 `tx`, `req`와 `get/put/delete/getAll/index('deck').getAll/clear`만 흉내 낸다 (`req`는 값을 그대로 resolve).
 
 - [ ] **Step 1: 실패하는 테스트 작성** `tests/store.test.js`
 
@@ -578,6 +581,21 @@ test('merging my CSV into a repo deck unlinks repoFile', async () => {
   assert.equal((await store.findDeckByRepoFile('R.csv')).id, id);
   await store.importDeck({ name: 'R', cards: csv(2), hash: 'h2' });
   assert.equal(await store.findDeckByRepoFile('R.csv'), null);
+});
+
+test('every write stamps updatedAt', async () => {
+  let t = 100;
+  store.useDb({ ...fakeDb(), now: () => t });
+  await store.setSetting('dailyN', 3);
+  const id = await store.importDeck({ name: 'D', cards: csv(3), hash: 'h' });
+  const c = (await store.getCards(id))[0];
+  assert.equal(c.updatedAt, 100);
+  t = 200;
+  await store.toggleStar(c.id);
+  assert.equal((await store.getCards(id)).find(x => x.id === c.id).updatedAt, 200);
+  await store.saveSession(startQuiz(await store.getOrCreateDose(id)));
+  await store.grade(id, 'dose', (await store.getSession(id, 'dose')).quiz.order[0], 'right');
+  assert.equal((await store.getSession(id, 'dose')).updatedAt, 200);
 });
 
 test('delete current deck picks next by name', async () => {
