@@ -358,7 +358,7 @@ tests/            csv.test.js, deck.test.js, dose.test.js, backup.test.js
 
 ## 12. 디자인 역할 분담
 
-- **디자인 시스템** (색, 타이포, 간격, 컴포넌트, 라이트/다크 토큰): `ui-ux-pro-max` skill → `css/tokens.css`
+- **디자인 시스템** (색, 타이포, 간격, 컴포넌트, 라이트/다크 토큰): `ui-ux-pro-max` skill → `docs/design-system.md` → `css/tokens.css`
 - **모션·제스처** (카드 스와이프, 뒤집기/펼치기, 시트, 토스트, reduced-motion): `apple-design` skill
 - **완성 후 리뷰** (HIG 기준 접근성·타이포·레이아웃 점검): `apple-design-dickwu` skill
 

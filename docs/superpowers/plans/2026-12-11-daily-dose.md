@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-11-daily-dose-design.md`
 
+**Design system:** `docs/design-system.md` (색·글꼴·간격 토큰, 컴포넌트 규격, 접근성 체크리스트. 화면 작업은 모두 이 문서를 따른다)
+
 ## Global Constraints
 
 - 외부 라이브러리·빌드 도구 없음. `package.json`은 `"type": "module"`과 test 스크립트만 둔다
@@ -24,6 +26,7 @@
 - CSV에서 온 문자열은 HTML에 넣기 전에 반드시 `esc()`로 이스케이프
 - 터치 영역 44pt 이상, 본문 17px, `prefers-reduced-motion` 존중, 상태를 색만으로 구분하지 않기
 - UI 문구는 한국어
+- 화면 코드는 `docs/design-system.md`의 CSS 변수만 쓴다. hex 값·px 크기를 컴포넌트에 직접 쓰지 않는다. 구조 아이콘은 이모지 대신 인라인 SVG (`js/screens/icons.js`)
 - 명령은 Windows PowerShell 기준. 테스트: `npm test`
 - **하드코딩 금지:** 조정 가능한 값은 `js/config.js` 한 곳에만 둔다 (목표량 범위·단계·처음 값, 백업 알림 일수, 발음 언어, DB 이름·버전, 캐시 이름 접두어). 다른 파일은 이 값을 import해서 쓰고 숫자·문자열을 다시 적지 않는다. CSV 필드 목록은 `csv.js`의 `FIELDS` 하나로, 화면 표시·백업 검증도 이것을 쓴다
 - **버전은 한 곳:** `VERSION`은 `sw.js`에만 둔다. 설정 화면은 service worker에 `postMessage('version')`으로 물어서 표시한다. `js/version.js`는 만들지 않는다 (설계 문서 10장의 두 곳 정의를 대체)
@@ -83,6 +86,7 @@ js/screens/quiz.js
 js/screens/settings.js
 js/screens/card.js           학습·퀴즈 공용 카드 HTML, 스와이프
 js/screens/common.js         공용: 세션 목록 화면(Dose/❌/⭐), 확인 시트, 목표량 스테퍼
+js/screens/icons.js          인라인 SVG 아이콘 문자열 (design-system 5장)
 decks/index.json
 decks/sample.csv
 tests/csv.test.js, html.test.js, dose.test.js, deck.test.js, backup.test.js, store.test.js, assets.test.js
@@ -559,7 +563,7 @@ test('delete current deck picks next by name', async () => {
 ### Task 7: 디자인 시스템 + 앱 셸 + 첫 실행
 
 **Files:**
-- Create: `index.html`, `css/tokens.css`, `css/app.css`, `js/router.js`, `js/app.js`, `js/screens/common.js`, `js/screens/onboarding.js`
+- Create: `index.html`, `css/tokens.css`, `css/app.css`, `js/router.js`, `js/app.js`, `js/screens/common.js`, `js/screens/icons.js`, `js/screens/onboarding.js`
 
 **Interfaces:**
 - Consumes: `getSettings`, `setSetting` (Task 6)
@@ -569,7 +573,7 @@ test('delete current deck picks next by name', async () => {
   - 각 화면 모듈: `export async function render(root: HTMLElement, params) -> void`
   - `app.js`: `refreshHeader()` (덱 선택 드롭다운, ⚙️ 점) export. 드롭다운을 바꾸면 `setSetting('currentDeck', name)` 후 현재 화면 다시 그리기. 학습·퀴즈 탭에서만 보인다
 
-- [ ] **Step 1: 디자인 토큰 만들기** — `ui-ux-pro-max` skill을 호출해 "iOS 홈 화면 학습 앱, 차분하고 집중되는 톤, 라이트/다크" 기준으로 색·타이포·간격·radius 토큰을 받고 `css/tokens.css`에 CSS 변수로 쓴다. 필요한 의미 토큰: `--bg`, `--surface`, `--text`, `--text-2`, `--accent`, `--right`, `--wrong`, `--star`, `--sep`, `--radius-card`, `--space-1..6`, `--font-body: 17px`. 라이트는 `:root`, 다크는 `[data-theme="dark"]`와 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }`
+- [ ] **Step 1: 디자인 토큰과 아이콘** — `docs/design-system.md` 2~4장의 토큰을 그대로 `css/tokens.css`에 CSS 변수로 옮긴다 (라이트 `:root`, 다크 `[data-theme="dark"]`와 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }`). 5장의 아이콘을 `js/screens/icons.js`에 만든다. 6장 컴포넌트(버튼, 탭 바, 헤더, 시트, 토스트, 스테퍼)의 기본 스타일을 `css/app.css`에 넣는다. 토큰을 바꿔야 하면 문서를 먼저 고친다
 
 - [ ] **Step 2: `index.html` 작성** — head에 `viewport` (`width=device-width, initial-scale=1, viewport-fit=cover`), `apple-mobile-web-app-capable=yes`, `apple-mobile-web-app-status-bar-style=default`, `apple-touch-icon` → `./icons/icon-180.png`, `manifest` → `./manifest.webmanifest`, `theme-color`. body: 헤더(덱 선택 `<select>`, ⚙️ 버튼 `aria-label="설정"`), `<main id="view">`, 하단 `<nav>` 탭 3개(`aria-current`), `<script type="module" src="./js/app.js">`. 하단 탭과 헤더는 `env(safe-area-inset-*)` 여백
 
@@ -626,7 +630,7 @@ test('delete current deck picks next by name', async () => {
 
 - [ ] **Step 2: 학습 화면 `#/study/run/:kind`** — `cardIds[studyIndex]` 카드 표시, 아래 `3 / 10`, 이전/다음 버튼(44pt). 이동할 때마다 `saveSession({...s, studyIndex})`. 마지막 카드에서 다음 → `studyDone: true` 저장 후 "퀴즈 풀기 ▶" (→ `#/quiz/run/:kind`) 화면. ⭐ 탭 → `toggleStar`
 
-- [ ] **Step 3: 모션·제스처** — `apple-design` skill을 호출해 카드 스와이프(손가락을 따라 움직이고, 놓으면 속도·거리로 다음/원위치 결정, 스프링 복귀), "더 보기" 펼침, 시트 등장 모션을 정한다. pointer events로 구현, 세로 스크롤과 충돌하지 않게 가로 이동이 우세할 때만 스와이프. `prefers-reduced-motion: reduce`면 페이드만
+- [ ] **Step 3: 모션·제스처** — `apple-design` skill을 호출해 카드 스와이프(손가락을 따라 움직이고, 놓으면 속도·거리로 다음/원위치 결정, 스프링 복귀), "더 보기" 펼침, 시트 등장 모션을 정한다. pointer events로 구현, 세로 스크롤과 충돌하지 않게 가로 이동이 우세할 때만 스와이프. `prefers-reduced-motion: reduce`면 페이드만. 시간 범위는 `docs/design-system.md` 7장 안에서 정하고, 정한 값을 그 문서 7장에 기록한다. 카드 레이아웃은 6.1장
 
 - [ ] **Step 4: 브라우저 확인** — Expected: sample 덱에서 학습 시작, 스와이프와 버튼 이동, 앱 새로고침 후 같은 카드에서 이어짐, 빈 필드 숨김, ⭐ 토글 후 첫 화면 ⭐ 개수 변화
 
@@ -740,6 +744,6 @@ test('delete current deck picks next by name', async () => {
   - `VERSION` 올려 배포 → 앱에서 업데이트 토스트
   - 다크 모드, 설정 → 손쉬운 사용 → 더 큰 텍스트, VoiceOver로 탭·카드·버튼 읽힘
 
-- [ ] **Step 4: HIG 리뷰** — `apple-design-dickwu` skill로 학습 카드, 퀴즈 카드, 결과, 덱 탭, 설정 화면 스크린샷(아이폰 크기)과 `css/app.css`를 리뷰받는다. Critical 항목은 고치고 다시 확인, 나머지는 `docs/DEPLOY.md`의 "다음에 할 것"에 적는다
+- [ ] **Step 4: HIG 리뷰** — `apple-design-dickwu` skill로 학습 카드, 퀴즈 카드, 결과, 덱 탭, 설정 화면 스크린샷(아이폰 크기)과 `css/app.css`를 리뷰받는다. 그 전에 `docs/design-system.md` 8장 접근성 체크리스트를 직접 확인한다. Critical 항목은 고치고 다시 확인, 나머지는 `docs/DEPLOY.md`의 "다음에 할 것"에 적는다
 
 - [ ] **Step 5: Commit** — `git commit -m "docs: deploy checklist and device check"`
