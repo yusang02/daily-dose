@@ -1,18 +1,21 @@
-import { TTS_LANG } from './config.js';
+import { TTS_LANG, TTS_WAIT_MS } from './config.js';
 
 const synth = () => globalThis.speechSynthesis ?? null;
 const lang = (v) => v.lang.replace('_', '-'); // iOS reports en_US in places
 const isEn = (v) => lang(v).toLowerCase().startsWith('en');
 let voice; // undefined = not chosen yet, null = no voice, language only
 
-// True when an English voice exists. iOS fills getVoices() late, so wait up to 1s for voiceschanged.
-export function ttsReady() {
+// True when an English voice exists. iOS fills getVoices() late, so wait up to TTS_WAIT_MS for voiceschanged.
+let ready; // one probe per page load, so a voiceless engine costs the wait only once
+export const ttsReady = () => (ready ??= probe());
+
+function probe() {
   const s = synth();
   if (!s) return Promise.resolve(false);
   if (s.getVoices().length) return Promise.resolve(s.getVoices().some(isEn));
   return new Promise((resolve) => {
     const finish = () => { s.removeEventListener('voiceschanged', finish); clearTimeout(t); resolve(s.getVoices().some(isEn)); };
-    const t = setTimeout(finish, 1000);
+    const t = setTimeout(finish, TTS_WAIT_MS);
     s.addEventListener('voiceschanged', finish);
   });
 }

@@ -31,7 +31,7 @@ export async function render(root, params) {
     root.innerHTML = `<div class="run"><div class="stage">${cardHtml(card, { face: 'quiz-front', direction, ttsOk })}</div>
       <div class="pager"><span class="count" aria-live="polite">${index + 1} / ${order.length}</span></div>
       <div class="grade-bar"><button class="grade wrong" data-act="wrong">틀렸다</button><button class="grade right" data-act="right">맞았다</button></div></div>`;
-    if (animate) enterCard(stage().firstElementChild, 1);
+    if (animate) { enterCard(stage().firstElementChild, 1); stage().firstElementChild.focus({ preventScroll: true }); }
     if (direction === 'front') auto(); // meaning-first: stay silent until revealed
   }
 
@@ -39,9 +39,10 @@ export async function render(root, params) {
     const { right, wrong } = quizSummary(s);
     const btns = kind === 'dose' ? ['retry', '재도전', 'next', '다음 Dose']
       : kind === 'wrong' ? ['again', '남은 틀린 카드 다시', 'close', '닫기'] : ['retry', '재도전', 'close', '닫기'];
-    root.innerHTML = `<div class="run"><div class="result"><h2 class="title">맞았다 ${right} · 틀렸다 ${wrong}</h2>
+    root.innerHTML = `<div class="run"><div class="result"><h2 class="title" tabindex="-1">맞았다 ${right} · 틀렸다 ${wrong}</h2>
       <p class="muted" role="status" id="msg"></p>
       <button class="btn primary" data-act="${btns[0]}">${btns[1]}</button><button class="btn" data-act="${btns[2]}">${btns[3]}</button></div></div>`;
+    root.querySelector('.title').focus({ preventScroll: true });
   }
 
   const actions = {
@@ -49,6 +50,7 @@ export async function render(root, params) {
       if (revealed) return;
       revealed = true;
       stage().innerHTML = cardHtml(card, { face: 'quiz-revealed', direction, ttsOk });
+      stage().firstElementChild.focus({ preventScroll: true });
       reveal(stage().querySelectorAll('.rv'));
       if (direction === 'back') auto();
     },
@@ -87,7 +89,7 @@ export async function render(root, params) {
 
   root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (act) actions[act]?.(e);
+    if (act) Promise.resolve(actions[act]?.(e)).catch(() => showToast('처리하지 못했어요'));
     else if (!revealed && e.target.closest('.card')) actions.reveal(); // tap anywhere on the card
   };
   draw(false);

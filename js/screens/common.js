@@ -99,11 +99,7 @@ export async function sessionHome(root, { mode }) {
   const deck = decks.find((d) => d.id === settings.currentDeck) ?? decks[0];
   if (!deck) { root.innerHTML = '<p class="empty">덱 탭에서 덱을 추가하세요</p><a class="btn primary" href="#/decks">덱 탭으로</a>'; return; }
   const [cards, dose] = await Promise.all([getCards(deck.id), getOrCreateDose(deck.id)]);
-  const lists = await Promise.all(LIST_ROWS.map(async ([kind]) => {
-    let s = await getSession(deck.id, kind);
-    if (s && isFinished(s)) s = await startListSession(deck.id, kind); // finished snapshots are replaced on the next entry (spec 5.4)
-    return s;
-  }));
+  const lists = await Promise.all(LIST_ROWS.map(([kind]) => getSession(deck.id, kind))); // read only: snapshots are taken when a row is pressed
   const counts = { wrong: cards.filter((c) => c.status === 'wrong').length, starred: cards.filter((c) => c.starred).length };
 
   let doseHtml;
@@ -115,17 +111,25 @@ export async function sessionHome(root, { mode }) {
     const r = resume(mode, dose);
     const label = mode === 'study' ? (r ? '학습 이어하기' : dose.studyDone ? '학습 다시 보기' : '학습 시작')
       : done ? '결과 보기' : r ? '퀴즈 이어하기' : '퀴즈 시작';
-    const prog = mode === 'study' ? (r ?? `${dose.cardIds.length}장`) : (dose.quiz ? `${Math.min(dose.quiz.index, dose.cardIds.length)} / ${dose.cardIds.length}` : `${dose.cardIds.length}장`);
-    doseHtml = `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog.replace('/', ' / '))}</span></div>
+    const n = dose.cardIds.length;
+    const prog = mode === 'study' ? (r ? r.replace('/', ' / ') : `${n}장`) : (dose.quiz ? `${Math.min(dose.quiz.index, n)} / ${n}` : `${n}장`);
+    doseHtml = `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog)}</span></div>
       <a class="btn primary" href="#/${mode}/run/dose">${label}</a></section>`;
   }
   const rows = LIST_ROWS.map(([kind, name], i) => {
     const n = counts[kind], r = resume(mode, lists[i]);
     const text = `<span class="row-name">${name}</span><span class="muted">${n}장${r ? ` · 이어하기 ${r}` : ''}</span>${icon('chevronRight')}`;
-    return n > 0 || r ? `<a class="row link" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
+    return n > 0 || r ? `<a class="row link" data-kind="${kind}" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
   }).join('');
   root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}<div class="list">${rows}</div>`;
   root.onclick = async (e) => {
+    const link = e.target.closest('a[data-kind]');
+    if (link) { // pressing a list row takes the snapshot now (spec 5.4)
+      e.preventDefault();
+      try { await startListSession(deck.id, link.dataset.kind); } catch { showToast('처리하지 못했어요'); return; }
+      location.hash = link.getAttribute('href');
+      return;
+    }
     if (!e.target.closest('[data-act="reset"]')) return;
     if (!await confirmSheet({ title: `처음부터 다시: ${deck.name}`, body: '모든 진행 기록이 지워집니다', confirmLabel: '다시 시작', danger: true })) return;
     try { await resetDeck(deck.id); } catch { showToast('처리하지 못했어요'); }

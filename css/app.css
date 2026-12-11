@@ -113,6 +113,7 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .run.done { justify-content: center; text-align: center; }
 .run.done .title, .run.done p { margin: 0; }
 .stage { flex: 1; min-height: 0; overflow: clip; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.card:focus, .run .title:focus { outline: none; }
 .card { height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: var(--surface);
   border-radius: var(--radius-l); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }

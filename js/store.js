@@ -1,7 +1,7 @@
 import { tx as realTx, req as realReq } from './db.js';
 import { DAILY_N, DECK_NAME_MAX, DEFAULT_SETTINGS } from './config.js';
 import { normalizeDeckName, sameDeckName } from './csv.js';
-import { applyGrade, answer, buildDose, isFinished, newSession, progress, startQuiz } from './dose.js';
+import { applyGrade, answer, buildDose, newSession, progress, quizDone, startQuiz } from './dose.js';
 import { mergeSummary, planMerge, pruneSession } from './deck.js';
 import { makeBackup } from './backup.js';
 
@@ -102,7 +102,8 @@ export const nextDose = (deckId) => db.tx(['cards', 'sessions', 'settings'], 're
 
 export const startListSession = (deckId, kind) => db.tx(['cards', 'sessions'], 'readwrite', async (s) => {
   const old = await db.req(s.sessions.get(sessionKey(deckId, kind)));
-  if (old && !isFinished(old)) return old;
+  // keep only a snapshot the user already started (study done counts: it hands off to the quiz); anything else is retaken now
+  if (old && (old.quiz ? !quizDone(old) : old.studyIndex > 0 || old.studyDone)) return old;
   const ids = (await deckCards(s, deckId)).filter((c) => (kind === 'wrong' ? c.status === 'wrong' : c.starred)).map((c) => c.id);
   return ids.length ? put(s.sessions, newSession(deckId, kind, ids)) : null;
 });

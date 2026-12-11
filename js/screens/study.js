@@ -12,6 +12,7 @@ export async function render(root, params) {
   const { cards, settings } = run;
   const ttsOk = await ttsReady();
   let s = { ...run.s, cardIds: run.s.cardIds.filter((id) => cards.has(id)) };
+  const stageCard = () => root.querySelector('.stage .card');
   const last = () => s.cardIds.length - 1;
   await refreshHeader({ back: { label: '학습', path: '/study' } });
 
@@ -19,9 +20,10 @@ export async function render(root, params) {
   const cardNow = () => cards.get(s.cardIds[s.studyIndex]);
   const draw = () => {
     if (s.studyDone) {
-      root.innerHTML = `<div class="run done"><h2 class="title">학습을 마쳤어요</h2><p class="muted">${s.cardIds.length}장을 모두 봤어요</p>
+      root.innerHTML = `<div class="run done"><h2 class="title" tabindex="-1">학습을 마쳤어요</h2><p class="muted">${s.cardIds.length}장을 모두 봤어요</p>
         <a class="btn primary" href="#/quiz/run/${params.kind}">퀴즈 풀기 ${icon('chevronRight')}</a>
         <button class="btn" data-act="again">처음부터 다시 보기</button></div>`;
+      root.querySelector('.title').focus({ preventScroll: true });
       return;
     }
     const i = s.studyIndex;
@@ -41,6 +43,7 @@ export async function render(root, params) {
     if (i > last()) { save({ studyDone: true }); draw(); return; }
     save({ studyIndex: i });
     root.querySelector('.stage').innerHTML = cardHtml(cardNow(), { face: 'study', ttsOk });
+    stageCard().focus({ preventScroll: true });
     root.querySelector('.count').textContent = `${i + 1} / ${s.cardIds.length}`;
     root.querySelector('[data-act="prev"]').disabled = i === 0;
     if (settings.ttsAuto && ttsOk) speak(cardNow().front);

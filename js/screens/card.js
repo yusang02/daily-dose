@@ -29,18 +29,18 @@ const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">
 export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   const detail = detailHtml(c);
   if (face === 'study') {
-    return `<article class="card">${wordHead(c)}${pronLine(c, ttsOk)}<p class="meaning">${esc(c.back)}</p>${detail ? `<hr>${detail}` : ''}</article>`;
+    return `<article class="card" tabindex="-1">${wordHead(c)}${pronLine(c, ttsOk)}<p class="meaning">${esc(c.back)}</p>${detail ? `<hr>${detail}` : ''}</article>`;
   }
   const meaningFirst = direction === 'back';
   if (face === 'quiz-front') {
     // meaning-first hides the word and its speaker so the answer cannot be heard
     const head = meaningFirst ? wordHead(c, { word: c.back }) : wordHead(c) + pronLine(c, ttsOk);
-    return `<article class="card">${head}<button type="button" class="reveal" data-act="reveal" aria-expanded="false">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</button></article>`;
+    return `<article class="card" tabindex="-1">${head}<button type="button" class="reveal" data-act="reveal" aria-label="${meaningFirst ? '단어' : '뜻'} 보기">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</button></article>`;
   }
   const more = detail ? `<button type="button" class="btn text more" data-act="more" aria-expanded="false">더 보기 ${icon('chevronDown')}</button><div class="more-body" hidden>${detail}</div>` : '';
   const word = wordHead(c, { word: c.front }) + pronLine(c, ttsOk);
   const meaning = `<p class="meaning big">${esc(c.back)}</p>`;
-  return `<article class="card">${meaningFirst ? `<div class="rv">${word}</div>${meaning}` : `${word}<div class="rv">${meaning}</div>`}${more ? `<div class="rv">${more}</div>` : ''}</article>`;
+  return `<article class="card" tabindex="-1">${meaningFirst ? `<div class="rv">${word}</div>${meaning}` : `${word}<div class="rv">${meaning}</div>`}${more ? `<div class="rv">${more}</div>` : ''}</article>`;
 }
 
 const ms = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * 1000;
@@ -55,11 +55,11 @@ export function reveal(els) {
 
 // New card slides in from the side it will be swiped toward (dir 1 = next).
 export function enterCard(card, dir) {
-  const from = reduced() ? { opacity: 0 } : { opacity: 0, transform: `translateX(${dir * 30}%)` };
+  const from = reduced() ? { opacity: 0 } : { opacity: 0, transform: `translateX(${dir * SWIPE.enter}%)` };
   card.animate([from, { opacity: 1, transform: 'none' }], { duration: ms('--dur-swipe-in'), easing: css('--ease-settle') });
 }
 
-const rubberband = (d, dim, k = 0.55) => Math.sign(d) * (Math.abs(d) * dim * k) / (dim + k * Math.abs(d));
+const rubberband = (d, dim, k = SWIPE.rubber) => Math.sign(d) * (Math.abs(d) * dim * k) / (dim + k * Math.abs(d));
 
 // Pointer drag on `stage` (moves its first child). Returns { go(dir) } so buttons share the animation.
 // onNext/onPrev swap the card content (may be async); can(dir) says whether that direction exists.
@@ -72,7 +72,7 @@ export function bindSwipe(stage, { onPrev, onNext, can = () => true }) {
     busy = true;
     const el = card();
     const w = stage.clientWidth;
-    const out = reduced() ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: `translateX(${from}px)` }, { transform: `translateX(${-dir * w * 1.1}px)` }];
+    const out = reduced() ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: `translateX(${from}px)` }, { transform: `translateX(${-dir * w * SWIPE.exit}px)` }];
     el.style.transform = '';
     await el.animate(out, { duration: ms('--dur-swipe-out'), easing: css('--ease-settle'), fill: 'forwards' }).finished;
     await (dir > 0 ? onNext : onPrev)();

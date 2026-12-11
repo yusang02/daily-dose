@@ -128,12 +128,27 @@ test('list sessions: reuse unfinished, null when empty, restart keeps ids', asyn
   assert.equal(await store.startListSession(id, 'starred'), null);
   const c = (await store.getCards(id))[0];
   await store.toggleStar(c.id);
-  const s1 = await store.startListSession(id, 'starred');
-  assert.deepEqual(await store.startListSession(id, 'starred'), s1);
+  const s1 = await store.saveSession({ ...(await store.startListSession(id, 'starred')), studyIndex: 1 }) ?? await store.getSession(id, 'starred');
+  assert.deepEqual(await store.startListSession(id, 'starred'), s1); // in progress: reused
   const r = await store.restartListQuiz(id, 'starred');
   assert.deepEqual(r.cardIds, s1.cardIds);
   assert.equal(r.quiz.index, 0);
   assert.deepEqual(r.quiz.results, {});
+});
+
+test('list sessions: unstarted or finished snapshots are retaken at press time', async () => {
+  const id = await store.importDeck({ name: 'D', cards: csv(4), hash: 'h' });
+  const cs = await store.getCards(id);
+  await store.toggleStar(cs[0].id);
+  const a = await store.startListSession(id, 'starred'); // never opened
+  assert.equal(a.cardIds.length, 1);
+  await store.toggleStar(cs[1].id);
+  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // stale unstarted snapshot replaced
+  await store.saveSession({ ...(await store.getSession(id, 'starred')), studyDone: true });
+  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // study finished = in progress (quiz handoff)
+  await store.saveSession(startQuiz(await store.getSession(id, 'starred')));
+  await store.toggleStar(cs[2].id);
+  assert.equal((await store.startListSession(id, 'starred')).cardIds.length, 2); // quiz running: kept
 });
 
 test('resetDeck clears progress and sessions, keeps stars', async () => {
