@@ -4,6 +4,7 @@ import { onRoute, fire, route } from './router.js';
 import { TTS_WAIT_MS } from './config.js';
 import { esc } from './html.js';
 import { icon } from './screens/icons.js';
+import { showToast } from './screens/common.js';
 
 const SCREENS = {
   study: () => import('./screens/study.js'), quiz: () => import('./screens/quiz.js'),
@@ -71,7 +72,24 @@ async function show(path, params) {
   await render(view, params);
 }
 
+async function registerSw() {
+  if (!navigator.serviceWorker) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  const reg = await navigator.serviceWorker.register('./sw.js');
+  const offer = (w) => showToast('새 버전이 있어요', { label: '업데이트', onAction: () => w.postMessage('skipWaiting') });
+  if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+  reg.addEventListener('updatefound', () => {
+    const w = reg.installing;
+    w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
+  });
+  if (hadController) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+  const check = () => reg.update().catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  addEventListener('online', check);
+}
+
 async function boot() {
+  registerSw().catch(() => {});
   const settings = await getSettings();
   applyTheme(settings.theme);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', async () => applyTheme((await getSettings()).theme));
