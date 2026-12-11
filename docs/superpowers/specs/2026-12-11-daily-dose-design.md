@@ -323,7 +323,7 @@ DB 이름 `daily-dose`, 버전 1. 저장소(object store):
   - `decks/*`: 캐시하지 않음, 네트워크만 (내려받은 내용은 IndexedDB에 있음)
 - 버전 관리: `sw.js` 상단 `const VERSION = 'v1'`, 캐시 이름 `daily-dose-${VERSION}`. 배포할 때마다 올린다. `activate`에서 이전 이름의 캐시 삭제
 - 업데이트 흐름: 새 SW가 `waiting`이면 하단 토스트 "새 버전이 있어요 [업데이트]" → 탭하면 `postMessage('skipWaiting')` → `controllerchange`에서 새로고침. 퀴즈 진행은 저장되어 있으므로 안전
-- 같은 `VERSION` 문자열을 설정 화면에 표시 (`js/version.js` 하나에서 정의하고 `sw.js`는 `importScripts` 대신 자체 상수 사용. 둘을 같이 올리는 것을 배포 체크리스트에 둔다)
+- 같은 `VERSION` 문자열을 설정 화면에 표시. `VERSION`은 `sw.js` 한 곳에만 정의하고, 앱은 service worker에 메시지로 물어본다 (구현 계획에서 변경)
 
 ## 11. 파일 구조
 
@@ -344,7 +344,7 @@ js/
   dose.js         Dose 구성·채점 규칙 (순수 함수)
   backup.js       내보내기·복원 검증
   tts.js          발음
-  version.js
+  config.js       조정 가능한 상수 (구현 계획에서 추가)
   screens/        study.js, quiz.js, decks.js, settings.js
 decks/
   index.json
@@ -391,7 +391,7 @@ tests/            csv.test.js, deck.test.js, dose.test.js, backup.test.js
 - GitHub Pages, repo 루트 그대로 배포 → `https://<user>.github.io/daily-dose/`
 - 모든 경로 상대 경로 (`./js/app.js`, `./decks/index.json`)
 - 점(.)으로 시작하는 폴더(`.claude/`)는 GitHub Pages(Jekyll 기본 설정)가 배포하지 않는다. `.nojekyll`을 추가하지 않는다
-- 배포 체크리스트: `VERSION` 올리기(`sw.js`, `js/version.js`), `ASSETS` 목록에 새 파일 추가, 테스트 통과
+- 배포 체크리스트: `VERSION` 올리기(`sw.js`), `ASSETS` 목록에 새 파일 추가, 테스트 통과
 
 ## 15. 결정 출처 요약
 

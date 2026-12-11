@@ -25,6 +25,10 @@
 - 터치 영역 44pt 이상, 본문 17px, `prefers-reduced-motion` 존중, 상태를 색만으로 구분하지 않기
 - UI 문구는 한국어
 - 명령은 Windows PowerShell 기준. 테스트: `npm test`
+- **하드코딩 금지:** 조정 가능한 값은 `js/config.js` 한 곳에만 둔다 (목표량 범위·단계·처음 값, 백업 알림 일수, 발음 언어, DB 이름·버전, 캐시 이름 접두어). 다른 파일은 이 값을 import해서 쓰고 숫자·문자열을 다시 적지 않는다. CSV 필드 목록은 `csv.js`의 `FIELDS` 하나로, 화면 표시·백업 검증도 이것을 쓴다
+- **버전은 한 곳:** `VERSION`은 `sw.js`에만 둔다. 설정 화면은 service worker에 `postMessage('version')`으로 물어서 표시한다. `js/version.js`는 만들지 않는다 (설계 문서 10장의 두 곳 정의를 대체)
+- **같은 일은 한 번만:** 학습과 퀴즈의 첫 화면(Dose / ❌ / ⭐ 목록), 카드 표시, 확인 시트, 목표량 스테퍼는 각각 공용 함수 하나로 만들어 두 화면이 같이 쓴다
+- **효율:** 화면을 그릴 때 IndexedDB는 필요한 덱의 카드만 `deck` 인덱스로 한 번 읽는다. 이벤트는 화면 루트 하나에 위임한다. 카드 수천 장 기준으로 충분하면 캐시나 가상 스크롤을 추가하지 않는다
 
 ## Review Focus
 
@@ -36,17 +40,32 @@
 
 ---
 
+## 실행 묶음 (Subagent-driven)
+
+비슷한 작업끼리 묶어서 묶음마다 구현 agent 하나, 검토 agent 하나를 쓴다. 묶음 안에서는 Task 순서대로, Task마다 commit한다. 검토는 묶음이 끝날 때 한 번, 위 Global Constraints(특히 하드코딩 금지, 같은 일은 한 번만)를 체크리스트로 포함한다.
+
+| 묶음 | Task | 내용 | 끝났다는 기준 |
+|---|---|---|---|
+| A. 핵심 규칙 | 1, 2, 3, 4 | config, CSV, Dose, 병합, 백업 검증 (순수 함수) | `npm test` 전부 통과 |
+| B. 데이터 | 5, 6 | IndexedDB 헬퍼, store | `npm test` 통과 + 브라우저 콘솔 확인 |
+| C. 앱 뼈대·덱 | 7, 8 | 디자인 토큰, 셸, 첫 실행, 덱 탭 | sample 덱 추가·가져오기 동작 |
+| D. 학습·퀴즈 | 9, 10, 11 | 공용 카드, 학습, 퀴즈, 발음 | Dose 한 바퀴(학습→퀴즈→다음 Dose) 동작 |
+| E. 설정·오프라인 | 12, 13 | 설정, 백업, service worker | 오프라인 실행, 백업→복원 동작 |
+| F. 배포·리뷰 | 14 | 배포, 실기기, HIG 리뷰 | 체크리스트 기록 완료 |
+
+---
+
 ## File Structure
 
 ```
 package.json                 test 스크립트, "type": "module"
 index.html                   앱 셸, iOS meta, 하단 탭
 manifest.webmanifest
-sw.js                        앱 셸 캐시, VERSION, ASSETS
+sw.js                        앱 셸 캐시, VERSION (유일한 정의), ASSETS
 icons/icon-180.png, icon-192.png, icon-512.png
 css/tokens.css               디자인 토큰 (라이트/다크)
 css/app.css                  레이아웃·컴포넌트·모션
-js/version.js                export const VERSION
+js/config.js                 조정 가능한 상수 전부
 js/html.js                   esc()
 js/csv.js                    decodeCsv, parseCsv, normalizeFront, cardKey   (순수)
 js/dose.js                   shuffle, buildDose, applyGrade, progress, 세션 함수 (순수)
@@ -62,10 +81,11 @@ js/screens/decks.js
 js/screens/study.js
 js/screens/quiz.js
 js/screens/settings.js
-js/screens/card.js           학습·퀴즈 공용 카드 HTML
+js/screens/card.js           학습·퀴즈 공용 카드 HTML, 스와이프
+js/screens/common.js         공용: 세션 목록 화면(Dose/❌/⭐), 확인 시트, 목표량 스테퍼
 decks/index.json
 decks/sample.csv
-tests/csv.test.js, html.test.js, dose.test.js, deck.test.js, backup.test.js, store.test.js
+tests/csv.test.js, html.test.js, dose.test.js, deck.test.js, backup.test.js, store.test.js, assets.test.js
 tests/fake-db.js             store 테스트용 메모리 db
 ```
 
@@ -74,10 +94,20 @@ tests/fake-db.js             store 테스트용 메모리 db
 ### Task 1: 프로젝트 기본 + CSV 해석 + HTML 이스케이프
 
 **Files:**
-- Create: `package.json`, `js/csv.js`, `js/html.js`, `tests/csv.test.js`, `tests/html.test.js`
+- Create: `package.json`, `js/config.js`, `js/csv.js`, `js/html.js`, `tests/csv.test.js`, `tests/html.test.js`
 
 **Interfaces:**
 - Produces:
+  - `js/config.js`:
+    ```js
+    export const DAILY_N = { min: 5, max: 50, step: 5, initial: 10 };
+    export const BACKUP_REMIND_DAYS = 7;
+    export const TTS_LANG = 'en-US';
+    export const DB = { name: 'daily-dose', version: 1 };
+    export const CACHE_PREFIX = 'daily-dose-';
+    export const DEFAULT_SETTINGS = { dailyN: null, quizDirection: 'front', ttsAuto: false, theme: 'system', currentDeck: null, lastBackupAt: null };
+    ```
+  - `FIELDS` (csv.js): `['front','back','pron','pos','forms','collocations','example','example_ko','nuance','note']`, `LIST_FIELDS = ['forms','collocations']`, `REQUIRED = ['front','back']`
   - `decodeCsv(buf: ArrayBuffer | Uint8Array) -> string` UTF-8 (BOM 제거), 실패 시 EUC-KR
   - `parseCsv(text: string) -> { cards: Card[], errors: {row: number, reason: string}[], fatal: string | null }`
     - `Card = {front, back, pron, pos, forms: string[], collocations: string[], example, example_ko, nuance, note}` (없는 선택 필드는 `''` 또는 `[]`)
@@ -358,7 +388,7 @@ test('pruneSession keeps index in range', () => {
   - `backupFileName(now: Date) -> string` `daily-dose-backup-YYYY-MM-DD.json` (로컬 날짜)
   - `validateBackup(obj: unknown) -> { ok: true, counts: { decks, cards } } | { ok: false, error: string }`
     - 오류 문구: `'Daily Dose 백업 파일이 아닙니다'` (`app` 불일치), `'지원하지 않는 백업 버전입니다'` (`schema !== 1`), `'백업 파일이 손상되었습니다'` (배열·객체 타입이 틀리거나 카드에 `id, deck, front, back, status` 중 하나가 없음)
-  - `needsBackupReminder(lastBackupAt: number | null, hasDecks: boolean, now: number) -> boolean` 덱이 있고 (`lastBackupAt`이 null이거나 7일 = 604800000ms 초과)
+  - `needsBackupReminder(lastBackupAt: number | null, hasDecks: boolean, now: number) -> boolean` 덱이 있고 (`lastBackupAt`이 null이거나 `BACKUP_REMIND_DAYS`일 초과)
 
 - [ ] **Step 1: 실패하는 테스트 작성** `tests/backup.test.js`
 
@@ -529,12 +559,12 @@ test('delete current deck picks next by name', async () => {
 ### Task 7: 디자인 시스템 + 앱 셸 + 첫 실행
 
 **Files:**
-- Create: `index.html`, `css/tokens.css`, `css/app.css`, `js/router.js`, `js/app.js`, `js/version.js`, `js/screens/onboarding.js`
+- Create: `index.html`, `css/tokens.css`, `css/app.css`, `js/router.js`, `js/app.js`, `js/screens/common.js`, `js/screens/onboarding.js`
 
 **Interfaces:**
 - Consumes: `getSettings`, `setSetting` (Task 6)
 - Produces:
-  - `js/version.js`: `export const VERSION = 'v1'`
+  - `common.js`: `stepperHtml(value) -> string`와 `bindStepper(root, onChange)` (`DAILY_N` 사용), `confirmSheet({ title, body, confirmLabel, danger }) -> Promise<boolean>`, `sessionHome(root, { mode: 'study'|'quiz' }) -> Promise<void>` (Dose / ❌ / ⭐ 목록, 덱 없음·덱 완료 화면 포함. Task 9, 10에서 채운다)
   - `js/router.js`: `route(path: string)` (해시 변경), `onRoute(handler: (path, params) => void)`. 라우트: `#/study`, `#/study/run/:kind`, `#/quiz`, `#/quiz/run/:kind`, `#/decks`, `#/settings`. `:kind`는 `dose|wrong|starred`
   - 각 화면 모듈: `export async function render(root: HTMLElement, params) -> void`
   - `app.js`: `refreshHeader()` (덱 선택 드롭다운, ⚙️ 점) export. 드롭다운을 바꾸면 `setSetting('currentDeck', name)` 후 현재 화면 다시 그리기. 학습·퀴즈 탭에서만 보인다
@@ -543,7 +573,7 @@ test('delete current deck picks next by name', async () => {
 
 - [ ] **Step 2: `index.html` 작성** — head에 `viewport` (`width=device-width, initial-scale=1, viewport-fit=cover`), `apple-mobile-web-app-capable=yes`, `apple-mobile-web-app-status-bar-style=default`, `apple-touch-icon` → `./icons/icon-180.png`, `manifest` → `./manifest.webmanifest`, `theme-color`. body: 헤더(덱 선택 `<select>`, ⚙️ 버튼 `aria-label="설정"`), `<main id="view">`, 하단 `<nav>` 탭 3개(`aria-current`), `<script type="module" src="./js/app.js">`. 하단 탭과 헤더는 `env(safe-area-inset-*)` 여백
 
-- [ ] **Step 3: `router.js`, `app.js`, `onboarding.js` 구현** — 시작 시 `getSettings().dailyN`이 `null`이면 onboarding만 그린다(탭 숨김). onboarding: "하루에 몇 장씩 외울까요?", 5~50 스테퍼(− / 값 / +, 5 단위, 처음 10), "시작하기" → `setSetting('dailyN', n)` → `#/decks`. 테마는 `document.documentElement.dataset.theme` (`system`이면 속성 제거). `navigator.storage?.persist?.()` 호출
+- [ ] **Step 3: `router.js`, `app.js`, `onboarding.js` 구현** — 시작 시 `getSettings().dailyN`이 `null`이면 onboarding만 그린다(탭 숨김). onboarding: "하루에 몇 장씩 외울까요?", `stepperHtml` 스테퍼(`DAILY_N` 범위·단계·처음 값), "시작하기" → `setSetting('dailyN', n)` → `#/decks`. 테마는 `document.documentElement.dataset.theme` (`system`이면 속성 제거). `navigator.storage?.persist?.()` 호출
 
 - [ ] **Step 4: 브라우저 확인** — `npx serve .` → `http://localhost:3000`. Expected: 첫 화면이 목표량 선택, 시작하기 후 하단 탭 3개 표시, 새로고침해도 다시 묻지 않음. 개발자 도구에서 iPhone 크기로 노치 여백 확인
 
@@ -569,7 +599,7 @@ test('delete current deck picks next by name', async () => {
 
 - [ ] **Step 4: 기본 덱** — 온라인이면 `fetch('./decks/index.json', {cache: 'no-store'})`. 각 파일: 설치 안 됨 → [추가], `source === 'repo'`이고 받은 CSV 해시가 다름 → [업데이트], 같음 → "최신", `source === 'file'` → "내 파일로 바뀜" + [추가]. 파일 요청은 `./decks/${encodeURIComponent(name)}`. 추가·업데이트도 3단계와 같은 미리보기를 거친다. `fetch` 실패나 `navigator.onLine === false`면 "기본 덱 목록은 인터넷 연결 시 표시" 한 줄
 
-- [ ] **Step 5: 덱 메뉴 `⋯`** — 처음부터 다시(`resetDeck`), 삭제(`deleteDeck`). 둘 다 `confirm` 대신 앱 안 확인 시트("모든 진행 기록이 지워집니다")
+- [ ] **Step 5: 덱 메뉴 `⋯`** — 처음부터 다시(`resetDeck`), 삭제(`deleteDeck`). 둘 다 `confirm` 대신 `confirmSheet` (`danger: true`)("모든 진행 기록이 지워집니다")
 
 - [ ] **Step 6: 브라우저 확인** — Expected: 기본 덱 sample 추가 → 10장·맞힘 0·틀림 0. `sample.csv`의 한 행을 지우고 새로고침 → [업데이트] → 미리보기 "삭제 1". 엑셀에서 "CSV(쉼표로 분리)"로 저장한 한글 파일 가져오기 → 뜻 정상. `note`의 `<b>`가 글자로 보임
 
@@ -592,7 +622,7 @@ test('delete current deck picks next by name', async () => {
     - 빈 필드 줄은 출력하지 않는다
   - `bindSwipe(el: HTMLElement, { onPrev, onNext }) -> void`
 
-- [ ] **Step 1: 학습 탭 첫 화면** — spec 6.1 스케치. 덱 없음 → "덱 탭에서 덱을 추가하세요"와 덱 탭 버튼. Dose 없음(`getOrCreateDose` → null) → "덱 완료 🎉" + 처음부터 다시 버튼(`resetDeck` 확인 시트 재사용). ❌·⭐ 줄: 현재 개수, 진행 중 세션이 있으면 "이어하기 3/8", 0장이면 비활성
+- [ ] **Step 1: 학습 탭 첫 화면** — `common.js`의 `sessionHome(root, {mode: 'study'})`을 구현한다. spec 6.1 스케치. 덱 없음 → "덱 탭에서 덱을 추가하세요"와 덱 탭 버튼. Dose 없음(`getOrCreateDose` → null) → "덱 완료 🎉" + 처음부터 다시 버튼(`resetDeck` 확인 시트 재사용). ❌·⭐ 줄: 현재 개수, 진행 중 세션이 있으면 "이어하기 3/8", 0장이면 비활성
 
 - [ ] **Step 2: 학습 화면 `#/study/run/:kind`** — `cardIds[studyIndex]` 카드 표시, 아래 `3 / 10`, 이전/다음 버튼(44pt). 이동할 때마다 `saveSession({...s, studyIndex})`. 마지막 카드에서 다음 → `studyDone: true` 저장 후 "퀴즈 풀기 ▶" (→ `#/quiz/run/:kind`) 화면. ⭐ 탭 → `toggleStar`
 
@@ -613,7 +643,7 @@ test('delete current deck picks next by name', async () => {
 **Interfaces:**
 - Consumes: `cardHtml` (Task 9), `startQuiz`, `quizDone`, `quizSummary` (Task 2), `getOrCreateDose`, `nextDose`, `startListSession`, `restartListQuiz`, `getSession`, `saveSession`, `grade`, `toggleStar` (Task 6)
 
-- [ ] **Step 1: 퀴즈 탭 첫 화면** — 학습 탭과 같은 구조(오늘의 Dose 퀴즈 / ❌ / ⭐). 진입 시 세션 `quiz`가 null이면 `startQuiz` 후 `saveSession`
+- [ ] **Step 1: 퀴즈 탭 첫 화면** — `sessionHome(root, {mode: 'quiz'})`를 그대로 쓴다 (새 목록 코드 없음). 진입 시 세션 `quiz`가 null이면 `startQuiz` 후 `saveSession`
 
 - [ ] **Step 2: 퀴즈 카드** — `quiz.order[quiz.index]` 카드를 `quiz-front`로. 카드 탭 → `quiz-revealed` (뜻 + 더 보기). [틀렸다] [맞았다]는 **처음부터 활성**. 누르면 `grade(...)` → 다음 카드. 방향 설정 `back`이면 앞면에 `back`. 진행 표시 `4 / 10`
 
@@ -637,7 +667,7 @@ test('delete current deck picks next by name', async () => {
 **Interfaces:**
 - Produces:
   - `ttsReady() -> Promise<boolean>` 영어 음성(`lang`이 `en`으로 시작) 존재 여부. `getVoices()`가 비어 있으면 `voiceschanged`를 최대 1초 기다림
-  - `speak(text: string) -> void` 진행 중 발화 `cancel()` 후 `en-US` 발화
+  - `speak(text: string) -> void` 진행 중 발화 `cancel()` 후 `TTS_LANG` 발화
 
 - [ ] **Step 1: `js/tts.js` 구현**
 - [ ] **Step 2: 연결** — 🔊 버튼 → `speak(card.front)`. `ttsReady()`가 false면 🔊 `disabled`. 자동 재생 설정이 켜져 있으면 카드가 바뀔 때 `speak`. 퀴즈 방향 `back`이고 아직 안 뒤집었으면 🔊를 그리지 않고 자동 재생도 하지 않는다
@@ -653,9 +683,9 @@ test('delete current deck picks next by name', async () => {
 - Modify: `js/app.js` (⚙️ 점)
 
 **Interfaces:**
-- Consumes: `getSettings`, `setSetting`, `exportAll`, `restoreAll`, `listDecks` (Task 6), `backupFileName`, `validateBackup`, `needsBackupReminder` (Task 4), `VERSION`
+- Consumes: `getSettings`, `setSetting`, `exportAll`, `restoreAll`, `listDecks` (Task 6), `backupFileName`, `validateBackup`, `needsBackupReminder` (Task 4), `stepperHtml`, `confirmSheet` (Task 7)
 
-- [ ] **Step 1: 설정 화면** — spec 6.4 항목 순서대로. 하루 목표량 스테퍼(5~50, 5 단위, "다음 Dose부터 적용" 안내), 퀴즈 방향, 자동 재생, 화면 모드, 마지막 백업("12일 전"/"아직 없음"), 앱 버전 `VERSION`
+- [ ] **Step 1: 설정 화면** — spec 6.4 항목 순서대로. 하루 목표량 `stepperHtml` ("다음 Dose부터 적용" 안내), 퀴즈 방향, 자동 재생, 화면 모드, 마지막 백업("12일 전"/"아직 없음"), 앱 버전 (Task 13의 `getVersion()`, 오프라인이거나 SW가 없으면 "-")
 
 - [ ] **Step 2: 내보내기** — `JSON.stringify(await exportAll())` → `new File([..], backupFileName(new Date()), {type: 'application/json'})`. `navigator.canShare?.({files: [file]})`면 `navigator.share({files: [file]})`, 아니면 `<a download>`. 공유가 resolve되거나 다운로드 링크를 누른 뒤 `setSetting('lastBackupAt', Date.now())`. 공유 취소(`AbortError`)면 갱신하지 않는다
 
@@ -672,18 +702,20 @@ test('delete current deck picks next by name', async () => {
 ### Task 13: 오프라인 (service worker, manifest, 업데이트)
 
 **Files:**
-- Create: `sw.js`, `manifest.webmanifest`, `icons/icon-180.png`, `icons/icon-192.png`, `icons/icon-512.png`
+- Create: `sw.js`, `manifest.webmanifest`, `icons/icon-180.png`, `icons/icon-192.png`, `icons/icon-512.png`, `tests/assets.test.js`
 - Modify: `js/app.js`
 
 - [ ] **Step 1: 아이콘** — 단색 배경 + 글자 "D" 수준의 단순한 아이콘 3개 (PNG, 투명 배경 없이)
 
 - [ ] **Step 2: `manifest.webmanifest`** — `name: "Daily Dose"`, `short_name: "Daily Dose"`, `start_url: "./"`, `scope: "./"`, `display: "standalone"`, `background_color`, `theme_color`(tokens의 `--bg`), icons 192/512
 
-- [ ] **Step 3: `sw.js`** — 상단 `const VERSION = 'v1'`, `const CACHE = \`daily-dose-${VERSION}\``, `const ASSETS = ['./', './index.html', ...]` 앱 셸 파일 전부(아이콘, manifest, css, js, js/screens 포함. `decks/`와 `tests/`는 제외). `install`: `addAll(ASSETS)` (skipWaiting 하지 않음). `activate`: `daily-dose-`로 시작하고 `CACHE`가 아닌 캐시 삭제, `clients.claim()`. `fetch`: GET이고 같은 origin이며 경로에 `/decks/`가 없으면 cache-first(`caches.match(req, {ignoreSearch: true})`), 내비게이션 요청은 `./index.html`로 응답. `message`가 `'skipWaiting'`이면 `self.skipWaiting()`
+- [ ] **Step 3: `sw.js`** — 상단 `const VERSION = 'v1'`, `const CACHE = \`daily-dose-${VERSION}\``, `const ASSETS = ['./', './index.html', ...]` 앱 셸 파일 전부(아이콘, manifest, css, js, js/screens 포함. `decks/`와 `tests/`는 제외). `install`: `addAll(ASSETS)` (skipWaiting 하지 않음). `activate`: `daily-dose-`로 시작하고 `CACHE`가 아닌 캐시 삭제, `clients.claim()`. `fetch`: GET이고 같은 origin이며 경로에 `/decks/`가 없으면 cache-first(`caches.match(req, {ignoreSearch: true})`), 내비게이션 요청은 `./index.html`로 응답. `message`가 `'skipWaiting'`이면 `self.skipWaiting()`, `'version'`이면 `event.source.postMessage({ version: VERSION })`. `sw.js`는 module이 아닌 classic worker라 `config.js`를 import하지 않는다. 캐시 접두어 `'daily-dose-'`만 예외로 여기 한 번 더 적고, `assets.test.js`가 `config.js`의 `CACHE_PREFIX`와 같은지 확인한다
 
-- [ ] **Step 4: 등록과 업데이트 토스트 (`app.js`)** — `navigator.serviceWorker.register('./sw.js')`. `reg.waiting`이 있거나 `updatefound` 후 새 워커가 `installed`이고 기존 controller가 있으면 토스트 "새 버전이 있어요 [업데이트]" → `waiting.postMessage('skipWaiting')`. `controllerchange`에서 한 번만 `location.reload()`
+- [ ] **Step 3-1: `tests/assets.test.js`** — `sw.js`를 텍스트로 읽어 `ASSETS` 배열과 캐시 접두어를 정규식으로 뽑는다. 테스트 2개: (1) `index.html`, `manifest.webmanifest`, `css/`, `js/`, `icons/` 아래 모든 파일이 `ASSETS`에 있고 없는 파일은 없다, (2) 접두어 === `CACHE_PREFIX`. Run: `npm test` / Expected: PASS. 새 파일을 추가하고 `ASSETS`를 잊으면 이 테스트가 실패한다
 
-- [ ] **Step 5: 브라우저 확인** — Expected: 개발자 도구 Network → Offline 후 새로고침해도 앱이 열림. `VERSION`을 `v2`로 바꾸고(sw.js와 js/version.js 둘 다) 새로고침 → 토스트 → 업데이트 후 설정의 버전 `v2`, Cache Storage에 `daily-dose-v2`만 남음. 확인 후 `v1`로 되돌림
+- [ ] **Step 4: 등록, 버전 조회, 업데이트 토스트 (`app.js`)** — `export function getVersion() -> Promise<string>`: `navigator.serviceWorker.controller`에 `'version'`을 보내고 응답을 1초까지 기다린다. — `navigator.serviceWorker.register('./sw.js')`. `reg.waiting`이 있거나 `updatefound` 후 새 워커가 `installed`이고 기존 controller가 있으면 토스트 "새 버전이 있어요 [업데이트]" → `waiting.postMessage('skipWaiting')`. `controllerchange`에서 한 번만 `location.reload()`
+
+- [ ] **Step 5: 브라우저 확인** — Expected: 개발자 도구 Network → Offline 후 새로고침해도 앱이 열림. `sw.js`의 `VERSION`을 `v2`로 바꾸고 새로고침 → 토스트 → 업데이트 후 설정의 버전 `v2`, Cache Storage에 `daily-dose-v2`만 남음. 확인 후 `v1`로 되돌림
 
 - [ ] **Step 6: Commit** — `git commit -m "feat: offline support and updates"`
 
@@ -694,7 +726,7 @@ test('delete current deck picks next by name', async () => {
 **Files:**
 - Create: `docs/DEPLOY.md`
 
-- [ ] **Step 1: `docs/DEPLOY.md` 작성** — 배포 체크리스트: `npm test` 통과, `sw.js`와 `js/version.js`의 `VERSION` 함께 올리기, 새 파일을 `ASSETS`에 추가, 새 덱은 `decks/`에 CSV 넣고 `decks/index.json`에 파일명 추가. GitHub 설정: Settings → Pages → Deploy from a branch → `main` / `/ (root)`
+- [ ] **Step 1: `docs/DEPLOY.md` 작성** — 배포 체크리스트: `npm test` 통과, `sw.js`의 `VERSION` 올리기, 새 파일을 `ASSETS`에 추가(`npm test`가 빠뜨림을 잡는다), 새 덱은 `decks/`에 CSV 넣고 `decks/index.json`에 파일명 추가. GitHub 설정: Settings → Pages → Deploy from a branch → `main` / `/ (root)`
 
 - [ ] **Step 2: 배포** — `main`에 merge 후 `https://<user>.github.io/daily-dose/` 접속 확인
 
