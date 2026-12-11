@@ -56,3 +56,15 @@ Bundle D opus review: Needs fixes — I1 list snapshot taken on home render (spe
 Bundle D fixes ad5698f, 193afb0; opus re-review a7b041d9ff9867280: Approved. Parked nits: focus after study "처음부터 다시 보기"; skip navigate when startListSession returns null.
 Bundle D: complete (commits 990806b..193afb0)
 BASE bundle E: 193afb0
+Bundle E impl a9e59602fe005a342: 4014ab0 0f69922 (43 pass)
+Bundle E opus review ac71e01193161cabb: Needs fixes — I1 controllerchange only when had controller. Minors 2-7 sent (7 = iOS share activation, prebuild File). Minor 8 toast slot accepted.
+Bundle E fix ce77d03; opus re-review ae95469101406d148: 6/7, #7 prepareBackup rejection breaks render. Follow-up sent. Nits parked: stale prebuilt file during rebuild, bindStepper ignores onChange promise.
+Bundle E fix 2: 22f398e — controller checked diff = reviewer's exact fix; 43 pass per implementer.
+Bundle E: complete (commits 193afb0..22f398e)
+BASE bundle F: 22f398e
+Ruling: F (DEPLOY.md + HIG screenshot review + fix Criticals) on opus — design judgment.
+Bundle F (opus a0fb796a6d042206c): 9d76371 7f8f2a0. Ruling: -apple-system-body Dynamic Type supersedes spec line 406 note — update spec line in final wave. Bundle F complete.
+Final review (opus a55e4d353cfecb99f): Merge after fixes — I1 backup restore HTML injection via settings + shape. Minors 1-5. Parked triage: only validateBackup shallow must-fix. FIX_BASE: 7f8f2a0
+Final fix wave 35ae635 (opus a1eb7178e77254e22), opus re-review a79b2c8503e46606e: Approved, 46 pass.
+Ruling: parked residual nits — refreshHeader seq race (ms window), back button over empty run route, crafted backup with quiz.order ids outside cardIds throws (no script) — cost: rare cosmetic/crash only from hand-made files.
+All bundles complete. Awaiting user: merge to main + iPhone checks (docs/DEPLOY.md).
