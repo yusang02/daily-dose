@@ -32,3 +32,9 @@ test('pruneSession keeps index in range', () => {
   assert.equal(p.studyIndex, 0);
   assert.equal(pruneSession(s, new Set(['a', 'b', 'c'])), null);
 });
+
+test('pruneSession moves studyIndex back by removed cards before it', () => {
+  const s = { deck: 'D', kind: 'dose', cardIds: ['a', 'b', 'c', 'd', 'e'], studyIndex: 2, studyDone: false, quiz: null };
+  assert.equal(pruneSession(s, new Set(['a', 'b'])).studyIndex, 0);
+  assert.equal(pruneSession(s, new Set(['a', 'b'])).cardIds[0], 'c');
+});

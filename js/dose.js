@@ -8,7 +8,7 @@ export function shuffle(arr, rng = Math.random) {
 }
 
 export function buildDose(cards, n, rng = Math.random) {
-  const wrong = cards.filter((c) => c.status === 'wrong').sort((a, b) => a.wrongAt - b.wrongAt).slice(0, n);
+  const wrong = cards.filter((c) => c.status === 'wrong').sort((a, b) => (a.wrongAt ?? 0) - (b.wrongAt ?? 0)).slice(0, n);
   const fresh = shuffle(cards.filter((c) => c.status === 'new'), rng).slice(0, n - wrong.length);
   return shuffle([...wrong, ...fresh], rng).map((c) => c.id);
 }

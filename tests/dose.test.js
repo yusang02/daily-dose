@@ -49,3 +49,8 @@ test('quiz session saves every answer and finishes', () => {
   assert.deepEqual(quizSummary(s), { right: 1, wrong: 1 });
   assert.equal(isFinished(s), true);
 });
+
+test('wrong card with null wrongAt sorts as oldest', () => {
+  const cards = [c('a', 'wrong', 5), c('b', 'wrong', null), c('d', 'wrong', 1)];
+  assert.deepEqual(buildDose(cards, 2, rng0).sort(), ['b', 'd']);
+});

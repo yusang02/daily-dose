@@ -37,7 +37,8 @@ export function mergeSummary(plan, existing) {
 export function pruneSession(s, removed) {
   const cardIds = s.cardIds.filter((id) => !removed.has(id));
   if (!cardIds.length) return null;
-  const next = { ...s, cardIds, studyIndex: Math.min(s.studyIndex, cardIds.length - 1) };
+  const studyDropped = s.cardIds.slice(0, s.studyIndex).filter((id) => removed.has(id)).length;
+  const next = { ...s, cardIds, studyIndex: Math.min(s.studyIndex - studyDropped, cardIds.length - 1) };
   if (s.quiz) {
     const droppedBefore = s.quiz.order.slice(0, s.quiz.index).filter((id) => removed.has(id)).length;
     next.quiz = {
