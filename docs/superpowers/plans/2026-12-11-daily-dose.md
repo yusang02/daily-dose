@@ -17,10 +17,11 @@
 - 외부 라이브러리·빌드 도구 없음. `package.json`은 `"type": "module"`과 test 스크립트만 둔다
 - 모든 경로는 상대 경로 (`./js/app.js`). GitHub Pages 하위 경로 `/daily-dose/`에서 동작해야 한다
 - 영어 전용. 발음은 `lang = 'en-US'`
+- 지원 범위: iOS 16.4 이상 Safari 홈 화면 앱. 저장 보호(`persist`)는 iOS 17 이상에서만 켜진다
 - CSV 필드: `front`, `back` 필수. 선택: `pron`, `pos`, `forms`, `collocations`, `example`, `example_ko`, `nuance`, `note`. `forms`, `collocations`는 `|` 구분
 - 카드 상태: `new` / `wrong` / `right`, 별도 `starred`. 어디서든 맞았다 → `right`, 틀렸다 → `wrong`
 - 하루 목표량 N: 5~50, 첫 실행 때 묻고 설정에서 변경
-- IndexedDB 이름 `daily-dose`, 버전 1, store: `decks`, `cards`, `sessions`, `settings`
+- IndexedDB 이름 `daily-dose`, 버전 1, store: `decks`, `cards`, `sessions`, `settings`. 덱은 내부 ID(`crypto.randomUUID()`)로 구분하고 이름은 표시용(1~40자, 대소문자 무시로 중복 판단)
 - 백업 JSON: `app: "daily-dose"`, `schema: 1`
 - 캐시 이름 `daily-dose-${VERSION}`, 시작 `VERSION = 'v1'`
 - CSV에서 온 문자열은 HTML에 넣기 전에 반드시 `esc()`로 이스케이프
@@ -70,7 +71,7 @@ css/tokens.css               디자인 토큰 (라이트/다크)
 css/app.css                  레이아웃·컴포넌트·모션
 js/config.js                 조정 가능한 상수 전부
 js/html.js                   esc()
-js/csv.js                    decodeCsv, parseCsv, normalizeFront, cardKey   (순수)
+js/csv.js                    decodeCsv, parseCsv, normalizeFront, cardKey, normalizeDeckName, sameDeckName (순수)
 js/dose.js                   shuffle, buildDose, applyGrade, progress, 세션 함수 (순수)
 js/deck.js                   planMerge, applyMerge, pruneSession             (순수)
 js/backup.js                 makeBackup, validateBackup, needsBackupReminder (순수)
@@ -106,6 +107,9 @@ tests/fake-db.js             store 테스트용 메모리 db
     ```js
     export const DAILY_N = { min: 5, max: 50, step: 5, initial: 10 };
     export const BACKUP_REMIND_DAYS = 7;
+    export const DECK_NAME_MAX = 40;
+    export const REMOVED_PREVIEW_MAX = 20;
+    export const BACKUP_SCHEMA = 1;
     export const TTS_LANG = 'en-US';
     export const DB = { name: 'daily-dose', version: 1 };
     export const CACHE_PREFIX = 'daily-dose-';
@@ -119,7 +123,8 @@ tests/fake-db.js             store 테스트용 메모리 db
     - `reason` 값: `'front 없음'`, `'back 없음'`, `'front 중복'`
     - `fatal` 값: `'front 열이 없습니다'`, `'back 열이 없습니다'`, `'카드가 없습니다'`, 정상이면 `null`
   - `normalizeFront(s: string) -> string` trim, 연속 공백 하나로, 소문자
-  - `cardKey(deck: string, front: string) -> string` = `` `${deck}\u001f${normalizeFront(front)}` ``
+  - `cardKey(deckId: string, front: string) -> string` = `` `${deckId}\u001f${normalizeFront(front)}` `` (덱 이름이 아니라 덱 내부 ID. 이름을 바꿔도 카드 ID는 그대로)
+  - `normalizeDeckName(s: string) -> string` 앞뒤 공백 제거. `sameDeckName(a, b) -> boolean` 대소문자 무시 비교. `DECK_NAME_MAX = 40`은 `config.js`
   - `esc(s: unknown) -> string` `& < > " '` 이스케이프, `null`/`undefined`는 `''`
 
 - [ ] **Step 1: `package.json` 생성**
@@ -138,7 +143,7 @@ tests/fake-db.js             store 테스트용 메모리 db
 ```js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeCsv, parseCsv, normalizeFront, cardKey } from '../js/csv.js';
+import { decodeCsv, parseCsv, normalizeFront, cardKey, sameDeckName } from '../js/csv.js';
 
 const H = 'front,back,pron,pos,forms,collocations,example,example_ko,nuance,note\n';
 
@@ -194,6 +199,7 @@ test('blank lines are ignored', () => {
 test('cardKey normalizes', () => {
   assert.equal(normalizeFront('  Look   Forward to '), 'look forward to');
   assert.equal(cardKey('D', 'Abandon '), cardKey('D', 'abandon'));
+  assert.equal(sameDeckName(' Verbs ', 'verbs'), true);
 });
 ```
 
@@ -239,7 +245,7 @@ git commit -m "feat: CSV parsing and html escaping"
 **Interfaces:**
 - Consumes: 없음
 - Produces:
-  - `StoredCard = Card & { id, deck, status: 'new'|'wrong'|'right', starred: boolean, wrongAt: number | null }`
+  - `StoredCard = Card & { id, deck /* 덱 ID */, status: 'new'|'wrong'|'right', starred: boolean, wrongAt: number | null }`
   - `Session = { deck, kind: 'dose'|'wrong'|'starred', cardIds: string[], studyIndex: number, studyDone: boolean, quiz: { order: string[], index: number, results: Record<string, 'right'|'wrong'> } | null }`
   - `shuffle<T>(arr: T[], rng = Math.random) -> T[]` 새 배열 (Fisher–Yates)
   - `buildDose(cards: StoredCard[], n: number, rng = Math.random) -> string[]` 카드 id 배열
@@ -326,11 +332,11 @@ test('quiz session saves every answer and finishes', () => {
 **Interfaces:**
 - Consumes: `cardKey` (Task 1), `StoredCard`, `Session` (Task 2)
 - Produces:
-  - `planMerge(deck: string, existing: StoredCard[], parsed: Card[]) -> { add: StoredCard[], update: StoredCard[], remove: string[] }`
-    - add: `status: 'new', starred: false, wrongAt: null`, `id = cardKey(deck, front)`
+  - `planMerge(deckId: string, existing: StoredCard[], parsed: Card[]) -> { add: StoredCard[], update: StoredCard[], remove: string[] }`
+    - add: `status: 'new', starred: false, wrongAt: null`, `id = cardKey(deckId, front)`
     - update: 기존 카드의 `id, deck, status, starred, wrongAt` 유지 + 새 내용. 내용이 같은 카드도 update에 넣는다 (단순화)
     - remove: 새 CSV에 없는 기존 카드 id
-  - `mergeSummary(plan) -> { add: number, update: number, remove: number }` (미리보기 "추가 · 변경 · 삭제"용. update 숫자는 내용이 실제로 달라진 카드만 센다)
+  - `mergeSummary(plan, existing: StoredCard[]) -> { add: number, update: number, remove: number, removed: {front, status, starred}[] }` (미리보기용. update 숫자는 내용이 실제로 달라진 카드만 센다. `removed`는 삭제될 카드를 `front` 순으로 최대 `REMOVED_PREVIEW_MAX`장)
   - `pruneSession(s: Session, removed: Set<string>) -> Session | null` 삭제된 id를 `cardIds`와 `quiz.order`에서 빼고, `quiz.results`에서도 뺀다. `quiz.index`는 앞쪽에서 빠진 개수만큼 줄인다. `studyIndex`는 `cardIds.length - 1` 이하로 자른다. 남은 카드가 0이면 `null`
 
 - [ ] **Step 1: 실패하는 테스트 작성** `tests/deck.test.js`
@@ -357,7 +363,8 @@ test('keeps progress when front differs only by case/space', () => {
 test('removes missing cards and summarizes real changes only', () => {
   const plan = planMerge('D', [stored('a', '1', 'right'), stored('b', '2', 'new')], [card('a', '1')]);
   assert.deepEqual(plan.remove, [cardKey('D', 'b')]);
-  assert.deepEqual(mergeSummary(plan), { add: 0, update: 0, remove: 1 });
+  const existing = [stored('a', '1', 'right'), stored('b', '2', 'new')];
+  assert.deepEqual(mergeSummary(plan, existing), { add: 0, update: 0, remove: 1, removed: [{ front: 'b', status: 'new', starred: false }] });
 });
 
 test('pruneSession keeps index in range', () => {
@@ -391,7 +398,8 @@ test('pruneSession keeps index in range', () => {
   - `makeBackup({ decks, cards, sessions, settings }, now: Date) -> object` spec 9장 형식. `exportedAt = now.toISOString()`
   - `backupFileName(now: Date) -> string` `daily-dose-backup-YYYY-MM-DD.json` (로컬 날짜)
   - `validateBackup(obj: unknown) -> { ok: true, counts: { decks, cards } } | { ok: false, error: string }`
-    - 오류 문구: `'Daily Dose 백업 파일이 아닙니다'` (`app` 불일치), `'지원하지 않는 백업 버전입니다'` (`schema !== 1`), `'백업 파일이 손상되었습니다'` (배열·객체 타입이 틀리거나 카드에 `id, deck, front, back, status` 중 하나가 없음)
+    - `schema < BACKUP_SCHEMA`인 백업은 `migrateBackup(obj) -> obj`로 단계별 변환 후 검증한다. v1에는 변환 단계가 없어서 함수는 그대로 반환한다 (규칙만 자리 잡기)
+    - 오류 문구: `'Daily Dose 백업 파일이 아닙니다'` (`app` 불일치), `'앱을 업데이트한 뒤 복원하세요'` (`schema > BACKUP_SCHEMA`, 더 새 앱이 만든 백업), `'지원하지 않는 백업 버전입니다'` (정수가 아니거나 1 미만), `'백업 파일이 손상되었습니다'` (배열·객체 타입이 틀리거나 카드에 `id, deck, front, back, status` 중 하나가 없음)
   - `needsBackupReminder(lastBackupAt: number | null, hasDecks: boolean, now: number) -> boolean` 덱이 있고 (`lastBackupAt`이 null이거나 `BACKUP_REMIND_DAYS`일 초과)
 
 - [ ] **Step 1: 실패하는 테스트 작성** `tests/backup.test.js`
@@ -401,7 +409,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBackup, backupFileName, validateBackup, needsBackupReminder } from '../js/backup.js';
 
-const data = { decks: [{ name: 'D' }], cards: [{ id: 'x', deck: 'D', front: 'a', back: 'b', status: 'new' }], sessions: [], settings: { dailyN: 10 } };
+const data = { decks: [{ id: 'D', name: '덱' }], cards: [{ id: 'x', deck: 'D', front: 'a', back: 'b', status: 'new' }], sessions: [], settings: { dailyN: 10 } };
 
 test('round trip validates', () => {
   const b = JSON.parse(JSON.stringify(makeBackup(data, new Date('2026-12-11T09:00:00Z'))));
@@ -412,7 +420,8 @@ test('round trip validates', () => {
 test('rejects wrong app, schema, broken card', () => {
   const b = makeBackup(data, new Date());
   assert.equal(validateBackup({ ...b, app: 'x' }).error, 'Daily Dose 백업 파일이 아닙니다');
-  assert.equal(validateBackup({ ...b, schema: 2 }).error, '지원하지 않는 백업 버전입니다');
+  assert.equal(validateBackup({ ...b, schema: 2 }).error, '앱을 업데이트한 뒤 복원하세요');
+  assert.equal(validateBackup({ ...b, schema: 0 }).error, '지원하지 않는 백업 버전입니다');
   assert.equal(validateBackup({ ...b, cards: [{ id: 'x' }] }).error, '백업 파일이 손상되었습니다');
   assert.equal(validateBackup(null).error, 'Daily Dose 백업 파일이 아닙니다');
 });
@@ -441,12 +450,14 @@ test('reminder after 7 days or never, only with decks', () => {
 **Interfaces:**
 - Produces:
   - `openDb() -> Promise<IDBDatabase>` 한 번 열고 캐시. `onupgradeneeded`에서 store 생성:
-    - `decks` keyPath `name`
+    - `decks` keyPath `id`
     - `cards` keyPath `id`, index `deck` on `deck`
     - `sessions` keyPath `['deck', 'kind']`, index `deck` on `deck`
     - `settings` keyPath `key` (값은 `{ key, value }`)
   - `tx(storeNames: string[], mode: 'readonly'|'readwrite', fn: (stores: Record<string, IDBObjectStore>) => Promise<T> | T) -> Promise<T>` 트랜잭션 `complete`에서 fn 결과로 resolve, `error`/`abort`에서 reject
   - `req(r: IDBRequest) -> Promise<any>`
+
+저장 구조를 바꾸는 미래 버전은 `DB.version`을 올리고 `onupgradeneeded`에서 `event.oldVersion`부터 단계별로 옮긴다 (`if (old < 2) {...} if (old < 3) {...}`). v1은 `old < 1` 단계 하나. 이 규칙을 `openDb` 위 주석 한 줄로 남긴다.
 
 `fn` 안에서는 `await req(...)`만 쓰고 다른 비동기 작업(fetch, setTimeout)을 하지 않는다. IndexedDB 트랜잭션은 이벤트 루프가 비면 자동으로 닫히기 때문이다. 이 규칙을 `tx` 위 주석 한 줄로 남긴다.
 
@@ -473,22 +484,26 @@ Expected: 마지막 줄이 `{key: 't', value: 1}`. Application 탭 → IndexedDB
 **Interfaces:**
 - Consumes: `tx`, `req` (Task 5), Task 1~4의 모든 순수 함수
 - Produces (모두 async). 화면 모듈은 이 함수들만 쓴다:
-  - `getSettings() -> { dailyN: number|null, quizDirection: 'front'|'back', ttsAuto: boolean, theme: 'system'|'light'|'dark', currentDeck: string|null, lastBackupAt: number|null }` 없는 값은 기본값 (`dailyN: null`, `'front'`, `false`, `'system'`, `null`, `null`)
+  - `getSettings() -> { dailyN: number|null, quizDirection: 'front'|'back', ttsAuto: boolean, theme: 'system'|'light'|'dark', currentDeck: string|null /* 덱 ID */, lastBackupAt: number|null }` 없는 값은 `DEFAULT_SETTINGS`
   - `setSetting(key, value) -> void`
-  - `listDecks() -> Array<Deck & { progress: {total,right,wrong} }>` 이름순. `Deck = { name, source: 'repo'|'file', hash, importedAt, updatedAt }`
-  - `getCards(deck) -> StoredCard[]`
-  - `previewImport(deck, parsed: Card[]) -> { exists: boolean, add, update, remove }`
-  - `importDeck(deck, source, hash, parsed: Card[]) -> void` 병합 결과 쓰기 + 모든 세션 `pruneSession` + deck 레코드 갱신, **한 트랜잭션**. 첫 덱이면 `currentDeck`도 설정
-  - `getSession(deck, kind) -> Session | null`
-  - `getOrCreateDose(deck) -> Session | null` 저장된 dose 세션이 있으면 그대로, 없으면 `buildDose`로 만들어 저장. 만들 카드가 없으면 `null` (덱 완료)
-  - `nextDose(deck) -> Session | null` 기존 dose 세션을 버리고 새로 만든다
-  - `startListSession(deck, kind: 'wrong'|'starred') -> Session | null` 저장된 세션이 있고 `isFinished`가 아니면 그대로, 아니면 현재 목록으로 snapshot (`wrong`: status wrong, `starred`: starred). 카드 0장이면 `null`
-  - `restartListQuiz(deck, kind) -> Session` ⭐ "재도전" = 같은 cardIds로 `startQuiz`. ❌ "남은 틀린 카드 다시"는 `startListSession` 후 `startQuiz`
+  - `Deck = { id, name, repoFile: string|null, hash, importedAt, updatedAt }`. `repoFile`이 있으면 repo 기본 덱과 연결된 덱
+  - `listDecks() -> Array<Deck & { progress: {total,right,wrong} }>` 이름순
+  - `findDeckByName(name) -> Deck | null` (`sameDeckName`)
+  - `findDeckByRepoFile(file) -> Deck | null`
+  - `getCards(deckId) -> StoredCard[]`
+  - `previewImport(name, parsed: Card[]) -> { target: Deck | null, add, update, remove, removed }` 같은 이름 덱이 있으면 그 덱과의 `mergeSummary`, 없으면 `target: null, add: parsed.length`
+  - `importDeck({ name, cards, hash, repoFile = null }) -> deckId` 같은 이름 덱이 있으면 병합(카드·세션 `pruneSession`·deck 레코드, **한 트랜잭션**), 없으면 `crypto.randomUUID()`로 새 덱. `repoFile`은 넘긴 값으로 덮어쓴다 (내 CSV로 병합하면 `null`이 되어 repo 연결이 끊김). 이름은 `normalizeDeckName`, 비었거나 `DECK_NAME_MAX` 초과면 `Error('덱 이름은 1~40자예요')`. 첫 덱이면 `currentDeck` 설정
+  - `renameDeck(deckId, name) -> void` 다른 덱과 `sameDeckName`이면 `Error('이미 있는 이름이에요')`, 길이 규칙은 importDeck과 같다
+  - `getSession(deckId, kind) -> Session | null`
+  - `getOrCreateDose(deckId) -> Session | null` 저장된 dose 세션이 있으면 그대로, 없으면 `buildDose`로 만들어 저장. 만들 카드가 없으면 `null` (덱 완료)
+  - `nextDose(deckId) -> Session | null` 기존 dose 세션을 버리고 새로 만든다
+  - `startListSession(deckId, kind: 'wrong'|'starred') -> Session | null` 저장된 세션이 있고 `isFinished`가 아니면 그대로, 아니면 현재 목록으로 snapshot (`wrong`: status wrong, `starred`: starred). 카드 0장이면 `null`
+  - `restartListQuiz(deckId, kind) -> Session` ⭐ "재도전" = 같은 cardIds로 `startQuiz`. ❌ "남은 틀린 카드 다시"는 `startListSession` 후 `startQuiz`
   - `saveSession(s: Session) -> void` (학습 위치, startQuiz 결과 저장)
-  - `grade(deck, kind, cardId, result) -> { card: StoredCard, session: Session }` 카드 `applyGrade` + 세션 `answer`를 **한 트랜잭션**으로
+  - `grade(deckId, kind, cardId, result) -> { card: StoredCard, session: Session }` 카드 `applyGrade` + 세션 `answer`를 **한 트랜잭션**으로
   - `toggleStar(cardId) -> boolean` 새 값
-  - `resetDeck(deck) -> void` 모든 카드 `status: 'new', wrongAt: null`, 그 덱 세션 전부 삭제. starred 유지
-  - `deleteDeck(deck) -> void` deck, cards, sessions 삭제. `currentDeck`이었으면 남은 덱 이름순 첫 덱 또는 `null`
+  - `resetDeck(deckId) -> void` 모든 카드 `status: 'new', wrongAt: null`, 그 덱 세션 전부 삭제. starred 유지
+  - `deleteDeck(deckId) -> void` deck, cards, sessions 삭제. `currentDeck`이었으면 남은 덱 이름순 첫 덱 ID 또는 `null`
   - `exportAll() -> object` (`makeBackup`) 후 `lastBackupAt` 저장은 화면에서 공유 성공 시 `setSetting`
   - `restoreAll(backup) -> void` 검증 통과한 객체만 받는다. 모든 store를 비우고 채우기, **한 트랜잭션**
 
@@ -509,47 +524,68 @@ beforeEach(() => store.useDb(fakeDb()));
 
 test('import then dose of N, first deck becomes current', async () => {
   await store.setSetting('dailyN', 5);
-  await store.importDeck('D', 'file', 'h', csv(12));
-  assert.equal((await store.getSettings()).currentDeck, 'D');
-  const s = await store.getOrCreateDose('D');
+  const id = await store.importDeck({ name: 'D', cards: csv(12), hash: 'h' });
+  assert.equal((await store.getSettings()).currentDeck, id);
+  const s = await store.getOrCreateDose(id);
   assert.equal(s.cardIds.length, 5);
-  assert.deepEqual(await store.getOrCreateDose('D'), s); // fixed until nextDose
+  assert.deepEqual(await store.getOrCreateDose(id), s); // fixed until nextDose
 });
 
 test('grade persists card and session position together', async () => {
   await store.setSetting('dailyN', 5);
-  await store.importDeck('D', 'file', 'h', csv(5));
-  await store.saveSession(startQuiz(await store.getOrCreateDose('D')));
-  const first = (await store.getSession('D', 'dose')).quiz.order[0];
-  await store.grade('D', 'dose', first, 'wrong');
-  const again = await store.getSession('D', 'dose');
+  const id = await store.importDeck({ name: 'D', cards: csv(5), hash: 'h' });
+  await store.saveSession(startQuiz(await store.getOrCreateDose(id)));
+  const first = (await store.getSession(id, 'dose')).quiz.order[0];
+  await store.grade(id, 'dose', first, 'wrong');
+  const again = await store.getSession(id, 'dose');
   assert.equal(again.quiz.index, 1);
-  assert.equal((await store.getCards('D')).find(c => c.id === first).status, 'wrong');
+  assert.equal((await store.getCards(id)).find(c => c.id === first).status, 'wrong');
 });
 
 test('wrong cards carry into next dose', async () => {
   await store.setSetting('dailyN', 3);
-  await store.importDeck('D', 'file', 'h', csv(10));
-  const d1 = await store.getOrCreateDose('D');
-  await store.grade('D', 'dose', d1.cardIds[0], 'wrong');
-  const d2 = await store.nextDose('D');
+  const id = await store.importDeck({ name: 'D', cards: csv(10), hash: 'h' });
+  const d1 = await store.getOrCreateDose(id);
+  await store.grade(id, 'dose', d1.cardIds[0], 'wrong');
+  const d2 = await store.nextDose(id);
   assert.ok(d2.cardIds.includes(d1.cardIds[0]));
 });
 
-test('reimport removes card from running dose', async () => {
+test('reimport by same name (any case) merges, keeps progress, prunes dose', async () => {
   await store.setSetting('dailyN', 3);
-  await store.importDeck('D', 'file', 'h', csv(3));
-  assert.equal((await store.getOrCreateDose('D')).cardIds.length, 3);
-  await store.importDeck('D', 'file', 'h2', csv(2)); // drops w2
-  assert.equal((await store.getSession('D', 'dose')).cardIds.length, 2);
+  const id = await store.importDeck({ name: 'Verbs', cards: csv(3), hash: 'h' });
+  assert.equal((await store.getOrCreateDose(id)).cardIds.length, 3);
+  const w0 = (await store.getCards(id)).find(c => c.front === 'w0');
+  await store.grade(id, 'dose', w0.id, 'wrong');
+  await store.toggleStar(w0.id);
+  const id2 = await store.importDeck({ name: ' verbs ', cards: csv(2), hash: 'h2' }); // drops w2
+  assert.equal(id2, id);
+  const after = (await store.getCards(id)).find(c => c.front === 'w0');
+  assert.deepEqual([after.status, after.starred], ['wrong', true]);
+  assert.equal((await store.getSession(id, 'dose')).cardIds.length, 2);
+});
+
+test('rename keeps cards, refuses duplicate name', async () => {
+  const a = await store.importDeck({ name: 'A', cards: csv(2), hash: 'h' });
+  await store.importDeck({ name: 'B', cards: csv(1), hash: 'h' });
+  await store.renameDeck(a, 'C');
+  assert.equal((await store.getCards(a)).length, 2);
+  await assert.rejects(store.renameDeck(a, 'b'), /이미 있는 이름이에요/);
+});
+
+test('merging my CSV into a repo deck unlinks repoFile', async () => {
+  const id = await store.importDeck({ name: 'R', cards: csv(2), hash: 'h', repoFile: 'R.csv' });
+  assert.equal((await store.findDeckByRepoFile('R.csv')).id, id);
+  await store.importDeck({ name: 'R', cards: csv(2), hash: 'h2' });
+  assert.equal(await store.findDeckByRepoFile('R.csv'), null);
 });
 
 test('delete current deck picks next by name', async () => {
-  await store.importDeck('B', 'file', 'h', csv(1));
-  await store.importDeck('A', 'file', 'h', csv(1));
-  await store.setSetting('currentDeck', 'B');
-  await store.deleteDeck('B');
-  assert.equal((await store.getSettings()).currentDeck, 'A');
+  const b = await store.importDeck({ name: 'B', cards: csv(1), hash: 'h' });
+  const a = await store.importDeck({ name: 'A', cards: csv(1), hash: 'h' });
+  await store.setSetting('currentDeck', b);
+  await store.deleteDeck(b);
+  assert.equal((await store.getSettings()).currentDeck, a);
 });
 ```
 
@@ -571,13 +607,13 @@ test('delete current deck picks next by name', async () => {
   - `common.js`: `stepperHtml(value) -> string`와 `bindStepper(root, onChange)` (`DAILY_N` 사용), `confirmSheet({ title, body, confirmLabel, danger }) -> Promise<boolean>`, `sessionHome(root, { mode: 'study'|'quiz' }) -> Promise<void>` (Dose / ❌ / ⭐ 목록, 덱 없음·덱 완료 화면 포함. Task 9, 10에서 채운다)
   - `js/router.js`: `route(path: string)` (해시 변경), `onRoute(handler: (path, params) => void)`. 라우트: `#/study`, `#/study/run/:kind`, `#/quiz`, `#/quiz/run/:kind`, `#/decks`, `#/settings`. `:kind`는 `dose|wrong|starred`
   - 각 화면 모듈: `export async function render(root: HTMLElement, params) -> void`
-  - `app.js`: `refreshHeader()` (덱 선택 드롭다운, ⚙️ 점) export. 드롭다운을 바꾸면 `setSetting('currentDeck', name)` 후 현재 화면 다시 그리기. 학습·퀴즈 탭에서만 보인다
+  - `app.js`: `refreshHeader({ back?: { label, path } })` export. 덱 선택 드롭다운(학습·퀴즈 탭 첫 화면만, 값은 덱 ID, 바꾸면 `setSetting('currentDeck', id)` 후 다시 그리기), ⚙️ 점. `back`이 있으면 덱 선택 대신 왼쪽에 `‹ {label}` 뒤로 가기 버튼 (홈 화면 앱에는 브라우저 뒤로 가기가 없다). 하위 화면(`run`, 결과, 설정)은 모두 `back`을 넘긴다
 
 - [ ] **Step 1: 디자인 토큰과 아이콘** — `docs/design-system.md` 2~4장의 토큰을 그대로 `css/tokens.css`에 CSS 변수로 옮긴다 (라이트 `:root`, 다크 `[data-theme="dark"]`와 `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }`). 5장의 아이콘을 `js/screens/icons.js`에 만든다. 6장 컴포넌트(버튼, 탭 바, 헤더, 시트, 토스트, 스테퍼)의 기본 스타일을 `css/app.css`에 넣는다. 토큰을 바꿔야 하면 문서를 먼저 고친다
 
 - [ ] **Step 2: `index.html` 작성** — head에 `viewport` (`width=device-width, initial-scale=1, viewport-fit=cover`), `apple-mobile-web-app-capable=yes`, `apple-mobile-web-app-status-bar-style=default`, `apple-touch-icon` → `./icons/icon-180.png`, `manifest` → `./manifest.webmanifest`, `theme-color`. body: 헤더(덱 선택 `<select>`, ⚙️ 버튼 `aria-label="설정"`), `<main id="view">`, 하단 `<nav>` 탭 3개(`aria-current`), `<script type="module" src="./js/app.js">`. 하단 탭과 헤더는 `env(safe-area-inset-*)` 여백
 
-- [ ] **Step 3: `router.js`, `app.js`, `onboarding.js` 구현** — 시작 시 `getSettings().dailyN`이 `null`이면 onboarding만 그린다(탭 숨김). onboarding: "하루에 몇 장씩 외울까요?", `stepperHtml` 스테퍼(`DAILY_N` 범위·단계·처음 값), "시작하기" → `setSetting('dailyN', n)` → `#/decks`. 테마는 `document.documentElement.dataset.theme` (`system`이면 속성 제거). `navigator.storage?.persist?.()` 호출
+- [ ] **Step 3: `router.js`, `app.js`, `onboarding.js` 구현** — 시작 시 `getSettings().dailyN`이 `null`이면 onboarding만 그린다(탭 숨김). onboarding: "하루에 몇 장씩 외울까요?", `stepperHtml` 스테퍼(`DAILY_N` 범위·단계·처음 값), "시작하기" → `setSetting('dailyN', n)` → `#/decks`. 아래에 글자 버튼 "백업 파일로 복원하기" → Task 12의 복원 흐름을 그대로 호출(공용 함수 `restoreFromFile()`을 `settings.js`에서 export), 복원 후 `dailyN`이 들어오므로 첫 실행 화면을 건너뛴다. 테마는 `document.documentElement.dataset.theme` (`system`이면 속성 제거). `navigator.storage?.persist?.()` 호출
 
 - [ ] **Step 4: 브라우저 확인** — `npx serve .` → `http://localhost:3000`. Expected: 첫 화면이 목표량 선택, 시작하기 후 하단 탭 3개 표시, 새로고침해도 다시 묻지 않음. 개발자 도구에서 iPhone 크기로 노치 여백 확인
 
@@ -592,18 +628,18 @@ test('delete current deck picks next by name', async () => {
 - Modify: `css/app.css`
 
 **Interfaces:**
-- Consumes: `decodeCsv`, `parseCsv` (Task 1), `listDecks`, `previewImport`, `importDeck`, `resetDeck`, `deleteDeck` (Task 6), `esc`
+- Consumes: `decodeCsv`, `parseCsv` (Task 1), `listDecks`, `previewImport`, `importDeck`, `renameDeck`, `findDeckByRepoFile`, `resetDeck`, `deleteDeck` (Task 6), `esc`
 - Produces: `sha256Hex(text: string) -> Promise<string>` (`crypto.subtle.digest('SHA-256', ...)`, 16진수) in `decks.js`
 
 - [ ] **Step 1: 확인용 덱 만들기** — `decks/sample.csv` 10장: 모든 필드가 찬 카드, `front`/`back`만 있는 카드, 쉼표·`""`·칸 안 줄바꿈이 든 카드, `forms`·`collocations`에 `|` 여러 개, 구동사(`look forward to`), `note`에 `<b>태그</b>` 글자. `decks/index.json`: `["sample.csv"]`
 
 - [ ] **Step 2: 덱 목록 + 진행도** — spec 6.3 스케치대로. 진행 막대는 맞힘·틀림 두 구간, 막대 밑 글자 `120장 · 맞힘 45 · 틀림 8`. 막대에 `role="img"`와 같은 문장 `aria-label`
 
-- [ ] **Step 3: CSV 가져오기** — `<input type="file" accept=".csv,text/csv">` → `file.arrayBuffer()` → `decodeCsv` → `parseCsv`. `fatal`이면 그 문구만 보여 주고 끝. 아니면 미리보기 시트: 덱 이름(파일명에서 `.csv` 제거), 카드 수, 오류 행 목록(`15행: front 없음`), 기존 덱이면 `추가 N · 변경 N · 삭제 N (진행 기록 포함)`, 삭제가 1 이상이면 확인 버튼을 `--wrong` 색으로. 확인 → `importDeck(name, 'file', await sha256Hex(text), cards)`
+- [ ] **Step 3: CSV 가져오기** — `<input type="file" accept=".csv,text/csv">` → `file.arrayBuffer()` → `decodeCsv` → `parseCsv`. `fatal`이면 그 문구만 보여 주고 끝. 아니면 미리보기 시트: **덱 이름 입력칸**(처음 값 = 파일명에서 `.csv` 제거, `maxlength=DECK_NAME_MAX`), 카드 수, 오류 행 목록(`15행: front 없음`). 이름 칸이 바뀔 때마다 `previewImport(name, cards)`를 다시 불러, `target`이 있으면 "기존 덱에 합칩니다 · 추가 N · 변경 N · 삭제 N (진행 기록 포함)"과 삭제될 카드 목록(`removed`: front, 틀림 배지, ⭐)을, 없으면 "새 덱 · 카드 N장"을 보인다. 삭제가 1 이상이면 확인 버튼을 위험 스타일로. 확인 → `importDeck({ name, cards, hash: await sha256Hex(text) })`
 
-- [ ] **Step 4: 기본 덱** — 온라인이면 `fetch('./decks/index.json', {cache: 'no-store'})`. 각 파일: 설치 안 됨 → [추가], `source === 'repo'`이고 받은 CSV 해시가 다름 → [업데이트], 같음 → "최신", `source === 'file'` → "내 파일로 바뀜" + [추가]. 파일 요청은 `./decks/${encodeURIComponent(name)}`. 추가·업데이트도 3단계와 같은 미리보기를 거친다. `fetch` 실패나 `navigator.onLine === false`면 "기본 덱 목록은 인터넷 연결 시 표시" 한 줄
+- [ ] **Step 4: 기본 덱** — 온라인이면 `fetch('./decks/index.json', {cache: 'no-store'})`. 각 파일 `f`: `findDeckByRepoFile(f)`가 없으면 [추가], 있고 받은 CSV 해시가 다르면 [업데이트], 같으면 "최신". 파일 요청은 `./decks/${encodeURIComponent(f)}` (`cache: 'no-store'`). 추가·업데이트도 3단계와 같은 미리보기를 거치고(업데이트는 이름 칸 처음 값 = 연결된 덱의 현재 이름), 확인 → `importDeck({ name, cards, hash, repoFile: f })`. 내 CSV로 병합해 연결이 끊긴 덱은 목록에서 [추가]로 다시 보인다. `fetch` 실패나 `navigator.onLine === false`면 "기본 덱 목록은 인터넷 연결 시 표시" 한 줄
 
-- [ ] **Step 5: 덱 메뉴 `⋯`** — 처음부터 다시(`resetDeck`), 삭제(`deleteDeck`). 둘 다 `confirm` 대신 `confirmSheet` (`danger: true`)("모든 진행 기록이 지워집니다")
+- [ ] **Step 5: 덱 메뉴 `⋯`** — 이름 바꾸기(입력 시트 → `renameDeck`, 오류 문구는 입력칸 아래에 표시), 처음부터 다시(`resetDeck`), 삭제(`deleteDeck`). 뒤의 둘은 둘 다 `confirm` 대신 `confirmSheet` (`danger: true`)("모든 진행 기록이 지워집니다")
 
 - [ ] **Step 6: 브라우저 확인** — Expected: 기본 덱 sample 추가 → 10장·맞힘 0·틀림 0. `sample.csv`의 한 행을 지우고 새로고침 → [업데이트] → 미리보기 "삭제 1". 엑셀에서 "CSV(쉼표로 분리)"로 저장한 한글 파일 가져오기 → 뜻 정상. `note`의 `<b>`가 글자로 보임
 
@@ -671,7 +707,7 @@ test('delete current deck picks next by name', async () => {
 **Interfaces:**
 - Produces:
   - `ttsReady() -> Promise<boolean>` 영어 음성(`lang`이 `en`으로 시작) 존재 여부. `getVoices()`가 비어 있으면 `voiceschanged`를 최대 1초 기다림
-  - `speak(text: string) -> void` 진행 중 발화 `cancel()` 후 `TTS_LANG` 발화
+  - `speak(text: string) -> void` 진행 중 발화 `cancel()` 후 `TTS_LANG` 발화. 음성 선택: `lang === TTS_LANG && localService`인 첫 음성 → 없으면 `lang`이 `en`으로 시작하는 첫 음성 → 없으면 음성 지정 없이 `lang`만. 고른 음성은 모듈 변수에 한 번 저장
 
 - [ ] **Step 1: `js/tts.js` 구현**
 - [ ] **Step 2: 연결** — 🔊 버튼 → `speak(card.front)`. `ttsReady()`가 false면 🔊 `disabled`. 자동 재생 설정이 켜져 있으면 카드가 바뀔 때 `speak`. 퀴즈 방향 `back`이고 아직 안 뒤집었으면 🔊를 그리지 않고 자동 재생도 하지 않는다
@@ -691,9 +727,11 @@ test('delete current deck picks next by name', async () => {
 
 - [ ] **Step 1: 설정 화면** — spec 6.4 항목 순서대로. 하루 목표량 `stepperHtml` ("다음 Dose부터 적용" 안내), 퀴즈 방향, 자동 재생, 화면 모드, 마지막 백업("12일 전"/"아직 없음"), 앱 버전 (Task 13의 `getVersion()`, 오프라인이거나 SW가 없으면 "-")
 
-- [ ] **Step 2: 내보내기** — `JSON.stringify(await exportAll())` → `new File([..], backupFileName(new Date()), {type: 'application/json'})`. `navigator.canShare?.({files: [file]})`면 `navigator.share({files: [file]})`, 아니면 `<a download>`. 공유가 resolve되거나 다운로드 링크를 누른 뒤 `setSetting('lastBackupAt', Date.now())`. 공유 취소(`AbortError`)면 갱신하지 않는다
+- [ ] **Step 2: 내보내기** — `JSON.stringify(await exportAll())` → `new File([..], backupFileName(new Date()), {type: 'application/json'})`. `navigator.canShare?.({files: [file]})`면 `navigator.share({files: [file]})`만 쓴다 (홈 화면 앱에서 `<a download>`는 돌아올 수 없는 미리보기를 열 수 있음). 공유를 지원하지 않는 브라우저(PC)에서만 `<a download>`. 공유가 resolve되거나 다운로드 링크를 누른 뒤 `setSetting('lastBackupAt', Date.now())`. 공유 취소(`AbortError`)면 갱신하지 않는다
 
-- [ ] **Step 3: 복원** — 파일 선택 → `JSON.parse` 실패 또는 `validateBackup` 실패면 그 오류 문구만 보여 주고 아무것도 바꾸지 않는다. 통과 → 확인 시트 "덱 N개, 카드 N장으로 전부 교체합니다" → `restoreAll` → 앱 다시 그리기 (`location.reload()`)
+- [ ] **Step 3: 복원** — `export async function restoreFromFile()` (첫 실행 화면도 씀). 파일 선택 → `JSON.parse` 실패 또는 `validateBackup` 실패면 그 오류 문구만 보여 주고 아무것도 바꾸지 않는다. 통과 → 확인 시트 "덱 N개, 카드 N장으로 전부 교체합니다" → `restoreAll` → 앱 다시 그리기 (`location.reload()`)
+
+- [ ] **Step 3-1: 저장 보호 표시** — 설정에 "저장 보호: 켜짐/꺼짐" (`navigator.storage?.persisted?.()`, 지원 안 하면 꺼짐). 꺼짐이면 아래에 "iPhone이 저장 공간이 부족할 때 데이터를 지울 수 있어요. 백업을 자주 해 주세요."
 
 - [ ] **Step 4: ⚙️ 점** — `refreshHeader()`에서 `needsBackupReminder(lastBackupAt, decks.length > 0, Date.now())`면 ⚙️ 옆 점 + `aria-label="설정, 백업 필요"`
 
@@ -713,13 +751,13 @@ test('delete current deck picks next by name', async () => {
 
 - [ ] **Step 2: `manifest.webmanifest`** — `name: "Daily Dose"`, `short_name: "Daily Dose"`, `start_url: "./"`, `scope: "./"`, `display: "standalone"`, `background_color`, `theme_color`(tokens의 `--bg`), icons 192/512
 
-- [ ] **Step 3: `sw.js`** — 상단 `const VERSION = 'v1'`, `const CACHE = \`daily-dose-${VERSION}\``, `const ASSETS = ['./', './index.html', ...]` 앱 셸 파일 전부(아이콘, manifest, css, js, js/screens 포함. `decks/`와 `tests/`는 제외). `install`: `addAll(ASSETS)` (skipWaiting 하지 않음). `activate`: `daily-dose-`로 시작하고 `CACHE`가 아닌 캐시 삭제, `clients.claim()`. `fetch`: GET이고 같은 origin이며 경로에 `/decks/`가 없으면 cache-first(`caches.match(req, {ignoreSearch: true})`), 내비게이션 요청은 `./index.html`로 응답. `message`가 `'skipWaiting'`이면 `self.skipWaiting()`, `'version'`이면 `event.source.postMessage({ version: VERSION })`. `sw.js`는 module이 아닌 classic worker라 `config.js`를 import하지 않는다. 캐시 접두어 `'daily-dose-'`만 예외로 여기 한 번 더 적고, `assets.test.js`가 `config.js`의 `CACHE_PREFIX`와 같은지 확인한다
+- [ ] **Step 3: `sw.js`** — 상단 `const VERSION = 'v1'`, `const CACHE = \`daily-dose-${VERSION}\``, `const ASSETS = ['./', './index.html', ...]` 앱 셸 파일 전부(아이콘, manifest, css, js, js/screens 포함. `decks/`와 `tests/`는 제외). `install`: `cache.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' })))` (브라우저 HTTP 캐시를 건너뛰어 새 버전 캐시에 옛 파일이 들어가지 않게. skipWaiting 하지 않음). `activate`: `daily-dose-`로 시작하고 `CACHE`가 아닌 캐시 삭제, `clients.claim()`. `fetch`: GET이고 같은 origin이며 경로에 `/decks/`가 없으면 cache-first(`caches.match(req, {ignoreSearch: true})`), 내비게이션 요청은 `./index.html`로 응답. `message`가 `'skipWaiting'`이면 `self.skipWaiting()`, `'version'`이면 `event.source.postMessage({ version: VERSION })`. `sw.js`는 module이 아닌 classic worker라 `config.js`를 import하지 않는다. 캐시 접두어 `'daily-dose-'`만 예외로 여기 한 번 더 적고, `assets.test.js`가 `config.js`의 `CACHE_PREFIX`와 같은지 확인한다
 
 - [ ] **Step 3-1: `tests/assets.test.js`** — `sw.js`를 텍스트로 읽어 `ASSETS` 배열과 캐시 접두어를 정규식으로 뽑는다. 테스트 2개: (1) `index.html`, `manifest.webmanifest`, `css/`, `js/`, `icons/` 아래 모든 파일이 `ASSETS`에 있고 없는 파일은 없다, (2) 접두어 === `CACHE_PREFIX`. Run: `npm test` / Expected: PASS. 새 파일을 추가하고 `ASSETS`를 잊으면 이 테스트가 실패한다
 
-- [ ] **Step 4: 등록, 버전 조회, 업데이트 토스트 (`app.js`)** — `export function getVersion() -> Promise<string>`: `navigator.serviceWorker.controller`에 `'version'`을 보내고 응답을 1초까지 기다린다. — `navigator.serviceWorker.register('./sw.js')`. `reg.waiting`이 있거나 `updatefound` 후 새 워커가 `installed`이고 기존 controller가 있으면 토스트 "새 버전이 있어요 [업데이트]" → `waiting.postMessage('skipWaiting')`. `controllerchange`에서 한 번만 `location.reload()`
+- [ ] **Step 4: 등록, 버전 조회, 업데이트 토스트 (`app.js`)** — `export function getVersion() -> Promise<string>`: `navigator.serviceWorker.controller`에 `'version'`을 보내고 응답을 1초까지 기다린다. — `navigator.serviceWorker.register('./sw.js')`. `reg.waiting`이 있거나 `updatefound` 후 새 워커가 `installed`이고 기존 controller가 있으면 토스트 "새 버전이 있어요 [업데이트]" → `waiting.postMessage('skipWaiting')`. `controllerchange`에서 한 번만 `location.reload()`. 업데이트 확인: `document`가 다시 보일 때(`visibilitychange` → `visible`)와 `online` 이벤트에서 `reg.update().catch(() => {})` (홈 화면 앱은 페이지를 새로 불러오지 않고 돌아오는 경우가 많다). 토스트를 무시해도 앱이 완전히 종료된 뒤 다음 실행에서 새 버전이 적용된다
 
-- [ ] **Step 5: 브라우저 확인** — Expected: 개발자 도구 Network → Offline 후 새로고침해도 앱이 열림. `sw.js`의 `VERSION`을 `v2`로 바꾸고 새로고침 → 토스트 → 업데이트 후 설정의 버전 `v2`, Cache Storage에 `daily-dose-v2`만 남음. 확인 후 `v1`로 되돌림
+- [ ] **Step 5: 브라우저 확인** — Expected: 개발자 도구 Network → Offline 후 새로고침해도 앱이 열림. `sw.js`의 `VERSION`을 `v2`로 바꾸고 새로고침 → 토스트 → 업데이트 후 설정의 버전 `v2`, Cache Storage에 `daily-dose-v2`만 남음. 다른 탭으로 갔다가 돌아오기만 해도(새로고침 없이) 토스트가 뜨는지 확인. 확인 후 `v1`로 되돌림
 
 - [ ] **Step 6: Commit** — `git commit -m "feat: offline support and updates"`
 
@@ -740,7 +778,9 @@ test('delete current deck picks next by name', async () => {
   - 퀴즈 3장째에서 앱 스와이프 종료 → 다시 열면 3장째(2장 채점 저장)
   - 파일 앱에서 UTF-8 CSV, 엑셀 CP949 CSV 가져오기
   - 백업 → 공유 시트 "파일에 저장" → 홈 화면 앱 삭제 → 다시 추가 → 복원
-  - 🔊 무음 스위치 켬/끔, 자동 재생
+  - 🔊 무음 스위치 켬/끔, 자동 재생, 홈 화면 앱에서 음성이 나오는지(Safari 탭과 비교)
+  - 파일 앱에서 같은 CSV를 다시 저장해 `이름 2.csv`가 된 파일 → 미리보기에서 이름 고쳐 병합 → 틀림·⭐ 유지
+  - 설정의 저장 보호 표시 확인 (iOS 17 이상이면 켜짐 기대)
   - `VERSION` 올려 배포 → 앱에서 업데이트 토스트
   - 다크 모드, 설정 → 손쉬운 사용 → 더 큰 텍스트, VoiceOver로 탭·카드·버튼 읽힘
 
