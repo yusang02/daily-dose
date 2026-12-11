@@ -131,14 +131,15 @@ export function bindSwipe(stage, { onPrev, onNext, can = () => true }) {
   const grab = () => {
     const el = card();
     const x = reduced() ? 0 : new DOMMatrix(getComputedStyle(el).transform).m41;
-    el.getAnimations().forEach((a) => a.cancel());
+    // reduced motion: a touch during the short fade lands it, so a quick tap after "next" doesn't swallow the advance
+    el.getAnimations().forEach((a) => (reduced() ? a.finish() : a.cancel()));
     el.style.transform = x ? `translateX(${x}px)` : '';
     return x;
   };
   let queue = Promise.resolve();
 
   async function move(dir) {
-    if (!can(dir)) return;
+    if (!stage.isConnected || !can(dir)) return; // queued behind a move whose screen is gone
     const el = card();
     const from = grab();
     const w = stage.clientWidth;

@@ -24,7 +24,7 @@ export async function render(root, params) {
   const begin = async (base) => { s = startQuiz(base); await saveSession(s); };
   if (!s.quiz) await begin(s);
 
-  let card, revealed = false, grading = false;
+  let card, revealed = false, grading = false, mounted = false;
   const stage = () => root.querySelector('.stage');
 
   function draw(animate) {
@@ -32,11 +32,11 @@ export async function render(root, params) {
     const { order, index } = s.quiz;
     card = cards.get(order[index]);
     revealed = false;
-    const count = root.querySelector('.grade-bar') && root.querySelector('.count .num'); // a quiz run already on screen
     const front = cardHtml(card, { face: 'quiz-front', direction, ttsOk });
     // between cards only the card and the count change, so the grade buttons keep their animation
-    if (count) { stage().innerHTML = front; rollTo(count, index + 1); }
+    if (mounted) { stage().innerHTML = front; rollTo(root.querySelector('.count .num'), index + 1); }
     else {
+      mounted = true;
       root.innerHTML = `<div class="run"><div class="stage">${front}</div>
       <div class="pager"><span class="count" aria-live="polite">${numHtml(index + 1)} / ${order.length}</span></div>
       <div class="grade-bar"><button class="grade wrong" data-act="wrong">틀렸다</button><button class="grade right" data-act="right"><span class="grade-mark">${icon('quiz')}</span>맞았다</button></div></div>`;
@@ -51,6 +51,7 @@ export async function render(root, params) {
       : kind === 'wrong' ? ['again', '남은 틀린 카드 다시', 'close', '닫기'] : ['retry', '재도전', 'close', '닫기'];
     const total = right + wrong, all = total > 0 && wrong === 0;
     const pct = (n) => (total ? (n / total) * 100 : 0);
+    mounted = false;
     root.innerHTML = `<div class="run"><div class="result"><div class="score">${all ? '<div class="burst" aria-hidden="true">' + '<i></i>'.repeat(8) + '</div>' : ''}
       <h2 class="title" tabindex="-1">맞았다 ${numHtml(0)} · 틀렸다 ${numHtml(0)}</h2>
       <span class="bar" aria-hidden="true"><span class="bar-fill"><span class="bar-right" style="width:${pct(right)}%"></span><span class="bar-wrong" style="width:${pct(wrong)}%"></span></span></span>
