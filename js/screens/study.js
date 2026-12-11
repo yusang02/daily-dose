@@ -1,6 +1,7 @@
 import { sessionHome, loadRun, showToast } from './common.js';
 import { cardHtml, bindSwipe, setStar } from './card.js';
 import { icon } from './icons.js';
+import { speak, ttsReady } from '../tts.js';
 import { refreshHeader } from '../app.js';
 import { saveSession, toggleStar } from '../store.js';
 
@@ -8,7 +9,8 @@ export async function render(root, params) {
   root.onclick = null;
   const run = params?.kind && await loadRun(params.kind);
   if (!run) return sessionHome(root, { mode: 'study' });
-  const { cards } = run;
+  const { cards, settings } = run;
+  const ttsOk = await ttsReady();
   let s = { ...run.s, cardIds: run.s.cardIds.filter((id) => cards.has(id)) };
   const last = () => s.cardIds.length - 1;
   await refreshHeader({ back: { label: '학습', path: '/study' } });
@@ -23,10 +25,11 @@ export async function render(root, params) {
       return;
     }
     const i = s.studyIndex;
-    root.innerHTML = `<div class="run"><div class="stage">${cardHtml(cardNow(), { face: 'study' })}</div>
+    root.innerHTML = `<div class="run"><div class="stage">${cardHtml(cardNow(), { face: 'study', ttsOk })}</div>
       <div class="pager"><button class="icon-btn" data-act="prev" aria-label="이전 카드"${i === 0 ? ' disabled' : ''}>${icon('chevronLeft')}</button>
       <span class="count" aria-live="polite">${i + 1} / ${s.cardIds.length}</span>
       <button class="icon-btn" data-act="next" aria-label="다음 카드">${icon('chevronRight')}</button></div></div>`;
+    if (settings.ttsAuto && ttsOk) speak(cardNow().front);
     swipe = bindSwipe(root.querySelector('.stage'), {
       can: (dir) => dir > 0 || s.studyIndex > 0,
       onNext: () => step(1), onPrev: () => step(-1),
@@ -37,14 +40,16 @@ export async function render(root, params) {
     const i = s.studyIndex + d;
     if (i > last()) { save({ studyDone: true }); draw(); return; }
     save({ studyIndex: i });
-    root.querySelector('.stage').innerHTML = cardHtml(cardNow(), { face: 'study' });
+    root.querySelector('.stage').innerHTML = cardHtml(cardNow(), { face: 'study', ttsOk });
     root.querySelector('.count').textContent = `${i + 1} / ${s.cardIds.length}`;
     root.querySelector('[data-act="prev"]').disabled = i === 0;
+    if (settings.ttsAuto && ttsOk) speak(cardNow().front);
   };
 
   root.onclick = async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'prev' || act === 'next') swipe.go(act === 'next' ? 1 : -1);
+    else if (act === 'speak') speak(cardNow().front);
     else if (act === 'again') { save({ studyIndex: 0, studyDone: false }); draw(); }
     else if (act === 'star') {
       const c = cardNow(), btn = e.target.closest('[data-act="star"]');

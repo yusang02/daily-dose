@@ -1,5 +1,6 @@
 import { sessionHome, loadRun, showToast } from './common.js';
 import { cardHtml, enterCard, reveal, setStar } from './card.js';
+import { speak, ttsReady } from '../tts.js';
 import { refreshHeader } from '../app.js';
 import { route } from '../router.js';
 import { quizDone, quizSummary, startQuiz } from '../dose.js';
@@ -12,6 +13,8 @@ export async function render(root, params) {
   if (!run) return sessionHome(root, { mode: 'quiz' });
   const { deck, settings, cards } = run;
   const direction = settings.quizDirection;
+  const ttsOk = await ttsReady();
+  const auto = () => settings.ttsAuto && ttsOk && speak(card.front);
   let s = run.s;
   await refreshHeader({ back: { label: '퀴즈', path: '/quiz' } });
   const begin = async (base) => { s = startQuiz(base); await saveSession(s); };
@@ -25,10 +28,11 @@ export async function render(root, params) {
     const { order, index } = s.quiz;
     card = cards.get(order[index]);
     revealed = open = false;
-    root.innerHTML = `<div class="run"><div class="stage">${cardHtml(card, { face: 'quiz-front', direction })}</div>
+    root.innerHTML = `<div class="run"><div class="stage">${cardHtml(card, { face: 'quiz-front', direction, ttsOk })}</div>
       <div class="pager"><span class="count" aria-live="polite">${index + 1} / ${order.length}</span></div>
       <div class="grade-bar"><button class="grade wrong" data-act="wrong">틀렸다</button><button class="grade right" data-act="right">맞았다</button></div></div>`;
     if (animate) enterCard(stage().firstElementChild, 1);
+    if (direction === 'front') auto(); // meaning-first: stay silent until revealed
   }
 
   function result() {
@@ -44,8 +48,9 @@ export async function render(root, params) {
     async reveal() {
       if (revealed) return;
       revealed = true;
-      stage().innerHTML = cardHtml(card, { face: 'quiz-revealed', direction });
+      stage().innerHTML = cardHtml(card, { face: 'quiz-revealed', direction, ttsOk });
       reveal(stage().querySelectorAll('.rv'));
+      if (direction === 'back') auto();
     },
     more(e) {
       const btn = e.target.closest('[data-act="more"]'), body = root.querySelector('.more-body');
@@ -55,6 +60,7 @@ export async function render(root, params) {
       body.hidden = !open;
       if (open) reveal([body]);
     },
+    speak() { speak(card.front); },
     async star(e) {
       try { card.starred = await toggleStar(card.id); setStar(e.target.closest('[data-act="star"]'), card.starred); } catch { showToast('별표를 바꾸지 못했어요'); }
     },
