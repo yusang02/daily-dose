@@ -1,5 +1,6 @@
 import { sessionHome, loadRun, showToast } from './common.js';
-import { cardHtml, enterCard, reveal, setStar } from './card.js';
+import { cardHtml, enterCard, reveal, setStar, gradeFx, numHtml, rollTo, scoreFx } from './card.js';
+import { icon } from './icons.js';
 import { speak, ttsReady } from '../tts.js';
 import { route } from '../router.js';
 import { quizDone, quizSummary, startQuiz } from '../dose.js';
@@ -23,17 +24,23 @@ export async function render(root, params) {
   const begin = async (base) => { s = startQuiz(base); await saveSession(s); };
   if (!s.quiz) await begin(s);
 
-  let card, revealed = false, open = false;
+  let card, revealed = false, grading = false, mounted = false;
   const stage = () => root.querySelector('.stage');
 
   function draw(animate) {
     if (quizDone(s)) { result(); return; }
     const { order, index } = s.quiz;
     card = cards.get(order[index]);
-    revealed = open = false;
-    root.innerHTML = `<div class="run"><div class="stage">${cardHtml(card, { face: 'quiz-front', direction, ttsOk })}</div>
-      <div class="pager"><span class="count" aria-live="polite">${index + 1} / ${order.length}</span></div>
-      <div class="grade-bar"><button class="grade wrong" data-act="wrong">틀렸다</button><button class="grade right" data-act="right">맞았다</button></div></div>`;
+    revealed = false;
+    const front = cardHtml(card, { face: 'quiz-front', direction, ttsOk });
+    // between cards only the card and the count change, so the grade buttons keep their animation
+    if (mounted) { stage().innerHTML = front; rollTo(root.querySelector('.count .num'), index + 1); }
+    else {
+      mounted = true;
+      root.innerHTML = `<div class="run"><div class="stage">${front}</div>
+      <div class="pager"><span class="count" aria-live="polite">${numHtml(index + 1)} / ${order.length}</span></div>
+      <div class="grade-bar"><button class="grade wrong" data-act="wrong" aria-label="틀렸다">${icon('gradeX')}</button><button class="grade right" data-act="right" aria-label="맞았다">${icon('gradeO')}</button></div></div>`;
+    }
     if (animate) { enterCard(stage().firstElementChild, 1); stage().firstElementChild.focus({ preventScroll: true }); }
     if (direction === 'front') auto(); // meaning-first: stay silent until revealed
   }
@@ -42,35 +49,36 @@ export async function render(root, params) {
     const { right, wrong } = quizSummary(s);
     const btns = kind === 'dose' ? ['retry', '재도전', 'next', '다음 Dose']
       : kind === 'wrong' ? ['again', '남은 틀린 카드 다시', 'close', '닫기'] : ['retry', '재도전', 'close', '닫기'];
-    root.innerHTML = `<div class="run"><div class="result"><h2 class="title" tabindex="-1">맞았다 ${right} · 틀렸다 ${wrong}</h2>
+    const total = right + wrong, all = total > 0 && wrong === 0;
+    const pct = (n) => (total ? (n / total) * 100 : 0);
+    mounted = false;
+    root.innerHTML = `<div class="run"><div class="result"><div class="score">${all ? '<div class="burst" aria-hidden="true">' + '<i></i>'.repeat(8) + '</div>' : ''}
+      <h2 class="title" tabindex="-1"><span class="mark right">${icon('gradeO')}</span><span class="sr-only">맞았다</span> ${numHtml(0)} · <span class="mark wrong">${icon('gradeX')}</span><span class="sr-only">틀렸다</span> ${numHtml(0)}</h2>
+      <span class="bar" aria-hidden="true"><span class="bar-fill"><span class="bar-right" style="width:${pct(right)}%"></span><span class="bar-wrong" style="width:${pct(wrong)}%"></span></span></span>
+      ${all ? '<p class="muted">모두 맞았어요</p>' : ''}</div>
       <p class="muted" role="status" id="msg"></p>
       <button class="btn primary" data-act="${btns[0]}">${btns[1]}</button><button class="btn" data-act="${btns[2]}">${btns[3]}</button></div></div>`;
+    const [r, w] = root.querySelectorAll('.result .num');
+    rollTo(r, right); rollTo(w, wrong);
+    scoreFx(root.querySelector('.score'), all);
     root.querySelector('.title').focus({ preventScroll: true });
   }
 
   const actions = {
-    async reveal() {
+    async reveal(e) {
       if (revealed) return;
       revealed = true;
       stage().innerHTML = cardHtml(card, { face: 'quiz-revealed', direction, ttsOk });
       stage().firstElementChild.focus({ preventScroll: true });
-      reveal(stage().querySelectorAll('.rv'));
+      reveal(stage().querySelectorAll('.rv'), e?.detail ? { x: e.clientX, y: e.clientY } : null); // detail 0 = keyboard
       if (direction === 'back') auto();
-    },
-    more(e) {
-      const btn = e.target.closest('[data-act="more"]'), body = root.querySelector('.more-body');
-      open = !open;
-      btn.setAttribute('aria-expanded', open);
-      btn.firstChild.nodeValue = open ? '접기 ' : '더 보기 ';
-      body.hidden = !open;
-      if (open) reveal([body]);
     },
     speak() { speak(card.front); },
     async star(e) {
       try { card.starred = await toggleStar(card.id); setStar(e.target.closest('[data-act="star"]'), card.starred); } catch { showToast('별표를 바꾸지 못했어요'); }
     },
-    async right() { await answer('right'); },
-    async wrong() { await answer('wrong'); },
+    async right(e) { await answer('right', e.target.closest('.grade')); },
+    async wrong(e) { await answer('wrong', e.target.closest('.grade')); },
     async retry() { await (kind === 'dose' ? begin(s) : (async () => { s = await restartListQuiz(deck.id, kind); })()); draw(true); },
     async next() { await nextDose(deck.id); route('/quiz'); },
     async again() {
@@ -81,19 +89,22 @@ export async function render(root, params) {
     },
     close() { route('/quiz'); },
   };
-  async function answer(result) {
-    root.querySelectorAll('.grade').forEach((b) => { b.disabled = true; });
+  async function answer(result, btn) {
+    if (grading) return; // one grade per card
+    grading = true;
+    gradeFx(btn, result);
     try {
       const r = await grade(deck.id, kind, card.id, result);
       s = r.session; cards.set(card.id, r.card);
     } catch { showToast('저장하지 못했어요'); }
+    grading = false;
     draw(true);
   }
 
   root.onclick = (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act) Promise.resolve(actions[act]?.(e)).catch(() => showToast('처리하지 못했어요'));
-    else if (!revealed && e.target.closest('.card')) actions.reveal(); // tap anywhere on the card
+    else if (!revealed && e.target.closest('.card')) actions.reveal(e); // tap anywhere on the card
   };
   draw(false);
 }

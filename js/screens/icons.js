@@ -15,6 +15,9 @@ export const ICON = {
   more: '<circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" />', // ellipsis
   minus: '<path d="M5 12h14" />', // minus
   plus: '<path d="M5 12h14" /> <path d="M12 5v14" />', // plus
+  // drawn for this app (not Lucide): soft, round O and X for the quiz grade buttons; stroke width comes from --grade-stroke
+  gradeO: '<circle cx="12" cy="12" r="7.25" />',
+  gradeX: '<path d="M7.25 7.25 16.75 16.75" /> <path d="M16.75 7.25 7.25 16.75" />',
 };
 
 // Decorative by default: the button that holds the icon carries the accessible name.

@@ -4,6 +4,7 @@ import { esc } from '../html.js';
 import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck } from '../store.js';
 import { confirmReset, confirmSheet, openSheet, showToast } from './common.js';
 import { icon } from './icons.js';
+import { numHtml, rollTo } from './card.js';
 import { parse } from '../router.js';
 
 export async function sha256Hex(text) {
@@ -12,15 +13,20 @@ export async function sha256Hex(text) {
 }
 
 const baseName = (f) => f.replace(/\.csv$/i, '');
-const sentence = (p) => `${p.total}장 · 맞힘 ${p.right} · 틀림 ${p.wrong}`;
 const pct = (n, total) => (total ? (n / total) * 100 : 0);
+const sentence = (p, right = p.right) => `${p.total}개 · 맞힘 ${right} · 틀림 ${p.wrong}`;
 
-const deckRow = (d) => `<div class="row" data-deck="${esc(d.id)}">
+const deckRow = (d) => {
+  const p = d.progress;
+  return `<div class="row" data-deck="${esc(d.id)}">
   <div class="row-head"><span class="row-name">${esc(d.name)}</span>
     <button class="icon-btn" data-act="menu" aria-label="${esc(d.name)} 메뉴" aria-haspopup="dialog">${icon('more')}</button></div>
-  <div class="bar" role="img" aria-label="${sentence(d.progress)}"><span class="bar-right" style="width:${pct(d.progress.right, d.progress.total)}%"></span><span class="bar-wrong" style="width:${pct(d.progress.wrong, d.progress.total)}%"></span></div>
-  <div class="caption">${sentence(d.progress)}</div></div>`;
+  <div class="bar" role="img" aria-label="${sentence(p)}"><span class="bar-right" style="width:${pct(p.right, p.total)}%"></span><span class="bar-wrong" style="width:${pct(p.wrong, p.total)}%"></span></div>
+  <div class="caption" aria-hidden="true">${sentence(p, numHtml(shown.get(d.id) ?? p.right))}</div></div>`;
+};
 
+// last 맞힘 count shown per deck in this app run, so a change rolls from the old value
+const shown = new Map();
 let reRender = () => {};
 const onDecksTab = () => parse(location.hash).path === '/decks';
 
@@ -28,13 +34,18 @@ export async function render(root) {
   reRender = () => onDecksTab() && render(root);
   const decks = await listDecks();
   if (!onDecksTab()) return;
-  root.innerHTML = `<h1 class="title">덱</h1>
+  root.innerHTML = `<div><h1 class="title">덱</h1>
     <div class="section-title">내 덱</div>
-    ${decks.length ? `<div class="list">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
-    <div class="section-title">기본 덱</div><div class="list" id="repo"><p class="row muted">불러오는 중</p></div>
-    <button class="btn import-btn" data-act="import">CSV 가져오기</button>
+    ${decks.length ? `<div class="list inset">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
+    <div class="section-title">기본 덱</div><div class="list inset" id="repo"><p class="row muted">불러오는 중</p></div></div>
+    <div class="import-wrap"><button class="import-btn" data-act="import">${icon('plus')}CSV 가져오기</button></div>
     <input type="file" id="csv-file" accept=".csv,text/csv" hidden>`;
   const byId = new Map(decks.map((d) => [d.id, d]));
+  root.querySelectorAll('.row[data-deck]').forEach((el) => {
+    const right = byId.get(el.dataset.deck).progress.right;
+    rollTo(el.querySelector('.num'), right);
+    shown.set(el.dataset.deck, right);
+  });
   loadRepo(root.querySelector('#repo'));
   root.onclick = (e) => {
     const b = e.target.closest('[data-act]');
@@ -116,9 +127,9 @@ async function startImport(text, fileName, name = fileName, repoFile = null) {
     if (mine !== seq) return;
     summary.textContent = p.target
       ? `기존 덱에 합칩니다 · 추가 ${p.add} · 변경 ${p.update} · 삭제 ${p.remove} (진행 기록 포함)`
-      : `새 덱 · 카드 ${parsed.cards.length}장`;
+      : `새 덱 · 카드 ${parsed.cards.length}개`;
     removed.innerHTML = p.removed.map((c) => `<li><span>${esc(c.front)}</span>${c.status === 'wrong' ? '<span class="badge">틀림</span>' : ''}${c.starred ? `<span class="star-on">${icon('star', { filled: true })}</span>` : ''}</li>`).join('');
-    more.textContent = p.remove > REMOVED_PREVIEW_MAX ? `외 ${p.remove - REMOVED_PREVIEW_MAX}장` : '';
+    more.textContent = p.remove > REMOVED_PREVIEW_MAX ? `외 ${p.remove - REMOVED_PREVIEW_MAX}개` : '';
     ok.textContent = p.target ? '합치기' : '가져오기';
     ok.className = `btn ${p.remove ? 'danger' : 'primary'}`;
     ok.disabled = !input.value.trim();

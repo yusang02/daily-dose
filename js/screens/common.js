@@ -9,7 +9,7 @@ export function stepperHtml(raw) {
   const value = Number(raw);
   return `<div class="stepper" role="group" aria-label="하루 목표량">
     <button type="button" data-step="-1" aria-label="줄이기"${value <= min ? ' disabled' : ''}>${icon('minus')}</button>
-    <output aria-live="polite" data-value="${value}">${value}장</output>
+    <output aria-live="polite" data-value="${value}">${value}개</output>
     <button type="button" data-step="1" aria-label="늘리기"${value >= max ? ' disabled' : ''}>${icon('plus')}</button>
   </div>`;
 }
@@ -21,7 +21,7 @@ export function bindStepper(root, onChange) {
     const b = e.target.closest('[data-step]');
     if (!b || b.disabled) return;
     const v = Math.min(DAILY_N.max, Math.max(DAILY_N.min, Number(out.dataset.value) + Number(b.dataset.step) * DAILY_N.step));
-    out.dataset.value = v; out.textContent = `${v}장`;
+    out.dataset.value = v; out.textContent = `${v}개`;
     dec.disabled = v <= DAILY_N.min; inc.disabled = v >= DAILY_N.max;
     onChange(v);
   });
@@ -120,13 +120,13 @@ export async function sessionHome(root, { mode }) {
     const label = mode === 'study' ? (r ? '학습 이어하기' : dose.studyDone ? '학습 다시 보기' : '학습 시작')
       : done ? '결과 보기' : r ? '퀴즈 이어하기' : '퀴즈 시작';
     const n = dose.cardIds.length;
-    const prog = mode === 'study' ? (r ? r.replace('/', ' / ') : `${n}장`) : (dose.quiz ? `${Math.min(dose.quiz.index, n)} / ${n}` : `${n}장`);
+    const prog = mode === 'study' ? (r ? r.replace('/', ' / ') : `${n}개`) : (dose.quiz ? `${Math.min(dose.quiz.index, n)} / ${n}` : `${n}개`);
     doseHtml = `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog)}</span></div>
       <a class="btn primary" href="#/${mode}/run/dose">${label}</a></section>`;
   }
   const rows = LIST_ROWS.map(([kind, name], i) => {
     const n = counts[kind], r = resume(mode, lists[i]);
-    const text = `<span class="row-name">${name}</span><span class="muted">${n}장${r ? ` · 이어하기 ${r}` : ''}</span>${icon('chevronRight')}`;
+    const text = `<span class="row-name">${name}</span><span class="muted">${n}개${r ? ` · 이어하기 ${r}` : ''}</span>${icon('chevronRight')}`;
     return n > 0 || r ? `<a class="row link" data-kind="${kind}" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
   }).join('');
   root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}<div class="list">${rows}</div>`;

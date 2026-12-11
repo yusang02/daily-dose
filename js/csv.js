@@ -44,6 +44,14 @@ function readRecords(text) {
 
 const splitList = (s) => s.split('|').map((x) => x.trim()).filter(Boolean);
 
+// Meanings per part of speech: pos "n.|adj." pairs by position with back "경영진|경영의".
+// One meaning takes every label; extra meanings stay unlabeled, extra labels are dropped.
+export function senses({ pos = '', back = '' }) {
+  const texts = splitList(back), labels = splitList(pos);
+  if (texts.length === 1) return [{ pos: labels.join(' · '), text: texts[0] }];
+  return texts.map((text, i) => ({ pos: labels[i] ?? '', text }));
+}
+
 export function parseCsv(text) {
   const records = readRecords(text).filter((r) => r.cells.some((c) => c.trim() !== ''));
   const result = { cards: [], errors: [], fatal: null };
@@ -61,7 +69,7 @@ export function parseCsv(text) {
       card[f] = LIST_FIELDS.includes(f) ? splitList(v) : v;
     }
     const key = normalizeFront(card.front);
-    const reason = !card.front ? 'front 없음' : !card.back ? 'back 없음' : seen.has(key) ? 'front 중복' : null;
+    const reason = !card.front ? 'front 없음' : !senses(card).length ? 'back 없음' : seen.has(key) ? 'front 중복' : null;
     if (reason) { result.errors.push({ row: line, reason }); continue; }
     seen.add(key);
     result.cards.push(card);
