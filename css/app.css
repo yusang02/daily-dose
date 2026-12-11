@@ -162,3 +162,10 @@ a.btn { text-decoration: none; gap: var(--space-1); }
   .more .icon { transition: none; }
 }
 .result .muted { text-align: center; margin: 0; }
+
+/* settings */
+.seg { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.seg button { flex: 1; min-height: var(--tap); border-radius: var(--radius-s); background: var(--surface-2); font: var(--type-callout); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.list .row .btn { min-height: var(--tap); }
+.list .row .stepper { margin-top: var(--space-2); }

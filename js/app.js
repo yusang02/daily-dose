@@ -1,6 +1,7 @@
 import { getSettings, setSetting, listDecks } from './store.js';
 import { needsBackupReminder } from './backup.js';
 import { onRoute, fire, route } from './router.js';
+import { TTS_WAIT_MS } from './config.js';
 import { esc } from './html.js';
 import { icon } from './screens/icons.js';
 
@@ -19,6 +20,19 @@ export function applyTheme(theme) {
   const r = document.documentElement;
   if (theme === 'system' || !theme) delete r.dataset.theme; else r.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]').setAttribute('content', getComputedStyle(r).getPropertyValue('--bg').trim());
+}
+
+// Asks the controlling service worker for its VERSION; '-' when there is none or it is silent.
+export function getVersion() {
+  const sw = navigator.serviceWorker?.controller;
+  if (!sw) return Promise.resolve('-');
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve('-'), TTS_WAIT_MS);
+    navigator.serviceWorker.addEventListener('message', (e) => {
+      if (e.data?.version) { clearTimeout(t); resolve(e.data.version); }
+    }, { once: true });
+    sw.postMessage('version');
+  });
 }
 
 export async function refreshHeader({ back } = {}) {
