@@ -1,9 +1,9 @@
 import { sessionHome, loadRun, showToast } from './common.js';
 import { cardHtml, enterCard, reveal, setStar } from './card.js';
 import { speak, ttsReady } from '../tts.js';
-import { refreshHeader } from '../app.js';
 import { route } from '../router.js';
 import { quizDone, quizSummary, startQuiz } from '../dose.js';
+import { pruneSession } from '../deck.js';
 import { grade, nextDose, restartListQuiz, saveSession, startListSession, toggleStar } from '../store.js';
 
 export async function render(root, params) {
@@ -15,8 +15,11 @@ export async function render(root, params) {
   const direction = settings.quizDirection;
   const ttsOk = await ttsReady();
   const auto = () => settings.ttsAuto && ttsOk && speak(card.front);
-  let s = run.s;
-  await refreshHeader({ back: { label: '퀴즈', path: '/quiz' } });
+  // a restored backup may name cards that no longer exist: drop them and save, so grade() sees the same order
+  const gone = new Set(run.s.cardIds.filter((id) => !cards.has(id)));
+  let s = gone.size ? pruneSession(run.s, gone) : run.s;
+  if (!s) return sessionHome(root, { mode: 'quiz' });
+  if (gone.size) await saveSession(s);
   const begin = async (base) => { s = startQuiz(base); await saveSession(s); };
   if (!s.quiz) await begin(s);
 

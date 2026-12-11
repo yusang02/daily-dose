@@ -1,4 +1,4 @@
-import { BACKUP_APP, BACKUP_SCHEMA, BACKUP_REMIND_DAYS } from './config.js';
+import { BACKUP_APP, BACKUP_SCHEMA, BACKUP_REMIND_DAYS, DAILY_N, DEFAULT_SETTINGS } from './config.js';
 
 export const DAY = 86400000;
 const CARD_KEYS = ['id', 'deck', 'front', 'back', 'status'];
@@ -17,14 +17,35 @@ export const migrateBackup = (obj) => obj;
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const fail = (error) => ({ ok: false, error });
+const isStr = (v) => typeof v === 'string';
+const strArr = (v) => Array.isArray(v) && v.every(isStr);
+const nullOr = (f) => (v) => v === null || f(v);
+const oneOf = (...xs) => (v) => xs.includes(v);
+
+// Every setting is checked: settings values reach the DOM (e.g. the dailyN stepper).
+const SETTING_OK = {
+  dailyN: nullOr((v) => Number.isInteger(v) && v >= DAILY_N.min && v <= DAILY_N.max),
+  quizDirection: oneOf('front', 'back'),
+  ttsAuto: (v) => typeof v === 'boolean',
+  theme: oneOf('system', 'light', 'dark'),
+  lastBackupAt: nullOr(Number.isFinite),
+  currentDeck: nullOr(isStr),
+};
+const settingsOk = (s) => isObj(s) && Object.entries(s).every(([k, v]) => Object.hasOwn(DEFAULT_SETTINGS, k) && SETTING_OK[k](v));
+const deckOk = (d) => isObj(d) && isStr(d.id) && isStr(d.name);
+const cardOk = (c) => isObj(c) && CARD_KEYS.every((k) => c[k] !== undefined && c[k] !== null)
+  && oneOf('new', 'wrong', 'right')(c.status) && (c.starred === undefined || typeof c.starred === 'boolean')
+  && ['forms', 'collocations'].every((k) => c[k] === undefined || strArr(c[k]));
+const quizOk = (q) => q === null || (isObj(q) && strArr(q.order) && Number.isInteger(q.index) && isObj(q.results));
+const sessionOk = (s) => isObj(s) && isStr(s.deck) && oneOf('dose', 'wrong', 'starred')(s.kind) && strArr(s.cardIds) && quizOk(s.quiz);
 
 export function validateBackup(input) {
   if (!isObj(input) || input.app !== BACKUP_APP) return fail('Daily Dose 백업 파일이 아닙니다');
   if (!Number.isInteger(input.schema) || input.schema < 1) return fail('지원하지 않는 백업 버전입니다');
   if (input.schema > BACKUP_SCHEMA) return fail('앱을 업데이트한 뒤 복원하세요');
   const b = input.schema < BACKUP_SCHEMA ? migrateBackup(input) : input;
-  const ok = Array.isArray(b.decks) && Array.isArray(b.cards) && Array.isArray(b.sessions) && isObj(b.settings)
-    && b.cards.every((c) => isObj(c) && CARD_KEYS.every((k) => c[k] !== undefined && c[k] !== null));
+  const ok = Array.isArray(b.decks) && Array.isArray(b.cards) && Array.isArray(b.sessions) && settingsOk(b.settings)
+    && b.decks.every(deckOk) && b.cards.every(cardOk) && b.sessions.every(sessionOk);
   return ok ? { ok: true, counts: { decks: b.decks.length, cards: b.cards.length } } : fail('백업 파일이 손상되었습니다');
 }
 

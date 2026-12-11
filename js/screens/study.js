@@ -2,7 +2,6 @@ import { sessionHome, loadRun, showToast } from './common.js';
 import { cardHtml, bindSwipe, setStar } from './card.js';
 import { icon } from './icons.js';
 import { speak, ttsReady } from '../tts.js';
-import { refreshHeader } from '../app.js';
 import { saveSession, toggleStar } from '../store.js';
 
 export async function render(root, params) {
@@ -14,7 +13,6 @@ export async function render(root, params) {
   let s = { ...run.s, cardIds: run.s.cardIds.filter((id) => cards.has(id)) };
   const stageCard = () => root.querySelector('.stage .card');
   const last = () => s.cardIds.length - 1;
-  await refreshHeader({ back: { label: '학습', path: '/study' } });
 
   const save = (patch) => { s = { ...s, ...patch }; saveSession(s).catch(() => showToast('진행을 저장하지 못했어요')); };
   const cardNow = () => cards.get(s.cardIds[s.studyIndex]);

@@ -1,8 +1,8 @@
 import { DECK_NAME_MAX, REMOVED_PREVIEW_MAX } from '../config.js';
 import { decodeCsv, parseCsv } from '../csv.js';
 import { esc } from '../html.js';
-import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck, resetDeck } from '../store.js';
-import { confirmSheet, openSheet, showToast } from './common.js';
+import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck } from '../store.js';
+import { confirmReset, confirmSheet, openSheet, showToast } from './common.js';
 import { icon } from './icons.js';
 import { parse } from '../router.js';
 
@@ -136,7 +136,7 @@ function deckMenu(deck) {
       if (!a) return;
       close(false);
       if (a === 'rename') renameSheet(deck);
-      if (a === 'reset') danger(deck, '처음부터 다시', '다시 시작', resetDeck, '모든 진행 기록이 지워집니다');
+      if (a === 'reset') confirmReset(deck).then((ok) => ok && reRender());
       if (a === 'delete') danger(deck, '덱 삭제', '삭제', deleteDeck, '덱과 카드, 모든 진행 기록이 지워집니다');
     },
   });

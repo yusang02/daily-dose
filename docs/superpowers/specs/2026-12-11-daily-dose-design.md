@@ -403,7 +403,7 @@ tests/            csv.test.js, deck.test.js, dose.test.js, backup.test.js
 - 백업 공유 시트 저장 → 앱 삭제·재설치 → 복원
 - 발음: 무음 모드, 자동 재생
 - 새 버전 배포 → 업데이트 토스트
-- 다크 모드, 큰 글자(Dynamic Type 대신 브라우저 글자 크기), VoiceOver 기본 탐색
+- 다크 모드, 큰 글자(iOS 더 큰 텍스트 / Dynamic Type), VoiceOver 기본 탐색
 
 로컬 개발: Windows에서 `npx serve .` 또는 `python -m http.server`로 `http://localhost`에서 확인 (SW는 localhost에서 동작). 아이폰 확인은 GitHub Pages 배포본으로.
 

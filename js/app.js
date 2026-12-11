@@ -36,17 +36,17 @@ export function getVersion() {
   });
 }
 
-export async function refreshHeader({ back } = {}) {
+async function refreshHeader({ back } = {}) {
   const left = $('hdr-left');
+  // back is known up front: draw it before the DB read so the old deck select never shows
+  if (back) left.innerHTML = `<a class="back-btn" href="#${esc(back.path)}">${icon('chevronLeft')}${esc(back.label)}</a>`;
   const [settings, decks] = await Promise.all([getSettings(), listDecks()]);
   const showSelect = !back && /^\/(study|quiz)$/.test(current) && decks.length > 0;
-  if (back) {
-    left.innerHTML = `<a class="back-btn" href="#${esc(back.path)}">${icon('chevronLeft')}${esc(back.label)}</a>`;
-  } else if (showSelect) {
+  if (showSelect) {
     const cur = settings.currentDeck ?? decks[0].id;
     left.innerHTML = `<label class="deck-select"><select aria-label="덱 선택">${
       decks.map((d) => `<option value="${esc(d.id)}"${d.id === cur ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>${icon('chevronDown')}</label>`;
-  } else left.innerHTML = '';
+  } else if (!back) left.innerHTML = '';
   const remind = needsBackupReminder(settings.lastBackupAt, decks.length > 0, Date.now());
   const btn = $('settings-btn');
   btn.setAttribute('aria-label', remind ? '설정, 백업 필요' : '설정');
@@ -65,7 +65,8 @@ async function show(path, params) {
   if (tab !== 'settings') lastTab = tab;
   renderTabs();
   view.scrollTop = 0;
-  const back = tab === 'settings' ? { label: TABS.find((t) => t[0] === lastTab)[1], path: `/${lastTab}` } : undefined;
+  const backTo = tab === 'settings' ? lastTab : path.includes('/run/') ? tab : null;
+  const back = backTo ? { label: TABS.find((t) => t[0] === backTo)[1], path: `/${backTo}` } : undefined;
   await refreshHeader({ back });
   const { render } = await SCREENS[tab]();
   if (mine !== seq) return; // a newer route took over
@@ -103,7 +104,8 @@ async function boot() {
   if (settings.dailyN === null) {
     document.body.classList.add('onboarding');
     const { render } = await import('./screens/onboarding.js');
-    await render(view, { done: () => { document.body.classList.remove('onboarding'); location.hash = '#/decks'; onRoute(show); } });
+    let started = false; // a double tap on 시작하기 must not register the router twice
+    await render(view, { done: () => { if (started) return; started = true; document.body.classList.remove('onboarding'); location.hash = '#/decks'; onRoute(show); } });
     return;
   }
   onRoute(show);

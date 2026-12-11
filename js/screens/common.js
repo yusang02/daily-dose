@@ -4,8 +4,9 @@ import { icon } from './icons.js';
 import { getSettings, listDecks, getCards, getOrCreateDose, getSession, startListSession, resetDeck } from '../store.js';
 import { isFinished, quizDone } from '../dose.js';
 
-export function stepperHtml(value) {
+export function stepperHtml(raw) {
   const { min, max } = DAILY_N;
+  const value = Number(raw);
   return `<div class="stepper" role="group" aria-label="하루 목표량">
     <button type="button" data-step="-1" aria-label="줄이기"${value <= min ? ' disabled' : ''}>${icon('minus')}</button>
     <output aria-live="polite" data-value="${value}">${value}장</output>
@@ -71,6 +72,13 @@ export function confirmSheet({ title, body, confirmLabel, danger = false }) {
   });
 }
 
+// "처음부터 다시" for a deck (decks menu and the finished-deck panel). Resolves true when the user confirmed.
+export async function confirmReset(deck) {
+  if (!await confirmSheet({ title: `처음부터 다시: ${deck.name}`, body: '모든 진행 기록이 지워집니다', confirmLabel: '다시 시작', danger: true })) return false;
+  try { await resetDeck(deck.id); } catch { showToast('처리하지 못했어요'); }
+  return true;
+}
+
 // Persistent until dismissed (design-system 6.9). One at a time.
 export function showToast(text, { label = '닫기', onAction } = {}) {
   document.querySelector('.toast')?.remove();
@@ -132,10 +140,7 @@ export async function sessionHome(root, { mode }) {
       location.hash = link.getAttribute('href');
       return;
     }
-    if (!e.target.closest('[data-act="reset"]')) return;
-    if (!await confirmSheet({ title: `처음부터 다시: ${deck.name}`, body: '모든 진행 기록이 지워집니다', confirmLabel: '다시 시작', danger: true })) return;
-    try { await resetDeck(deck.id); } catch { showToast('처리하지 못했어요'); }
-    sessionHome(root, { mode });
+    if (e.target.closest('[data-act="reset"]') && await confirmReset(deck)) sessionHome(root, { mode });
   };
 }
 

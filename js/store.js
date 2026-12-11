@@ -68,6 +68,7 @@ export async function importDeck({ name, cards, hash, repoFile = null }) {
         else await db.req(s.sessions.delete(sessionKey(id, ses.kind)));
       }
     }
+    if (repoFile) for (const d of decks) if (d.id !== id && d.repoFile === repoFile) await put(s.decks, { ...d, repoFile: null }); // one deck per repo file
     await put(s.decks, { id, name: found?.name ?? n, repoFile, hash, importedAt: db.now() });
     if ((await allSettings(s)).currentDeck === null) await put(s.settings, { key: 'currentDeck', value: id });
     return id;

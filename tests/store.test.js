@@ -67,6 +67,13 @@ test('merging my CSV into a repo deck unlinks repoFile', async () => {
   assert.equal(await store.findDeckByRepoFile('R.csv'), null);
 });
 
+test('a repoFile links to one deck only', async () => {
+  const a = await store.importDeck({ name: 'A', cards: csv(1), hash: 'h', repoFile: 'R.csv' });
+  const b = await store.importDeck({ name: 'B', cards: csv(1), hash: 'h', repoFile: 'R.csv' }); // repo update renamed onto B
+  assert.equal((await store.findDeckByRepoFile('R.csv')).id, b);
+  assert.equal((await store.listDecks()).find((d) => d.id === a).repoFile, null);
+});
+
 test('every write stamps updatedAt', async () => {
   let t = 100;
   store.useDb({ ...fakeDb(), now: () => t });
