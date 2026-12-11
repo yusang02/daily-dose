@@ -1,6 +1,6 @@
 import { BACKUP_APP, BACKUP_SCHEMA, BACKUP_REMIND_DAYS } from './config.js';
 
-const DAY = 86400000;
+export const DAY = 86400000;
 const CARD_KEYS = ['id', 'deck', 'front', 'back', 'status'];
 
 export const makeBackup = ({ decks, cards, sessions, settings }, now) => ({

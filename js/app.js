@@ -1,7 +1,7 @@
 import { getSettings, setSetting, listDecks } from './store.js';
 import { needsBackupReminder } from './backup.js';
 import { onRoute, fire, route } from './router.js';
-import { TTS_WAIT_MS } from './config.js';
+import { SW_REPLY_MS } from './config.js';
 import { esc } from './html.js';
 import { icon } from './screens/icons.js';
 import { showToast } from './screens/common.js';
@@ -28,10 +28,10 @@ export function getVersion() {
   const sw = navigator.serviceWorker?.controller;
   if (!sw) return Promise.resolve('-');
   return new Promise((resolve) => {
-    const t = setTimeout(() => resolve('-'), TTS_WAIT_MS);
-    navigator.serviceWorker.addEventListener('message', (e) => {
-      if (e.data?.version) { clearTimeout(t); resolve(e.data.version); }
-    }, { once: true });
+    const done = (v) => { clearTimeout(t); navigator.serviceWorker.removeEventListener('message', onMsg); resolve(v); };
+    const onMsg = (e) => { if (e.data?.version) done(e.data.version); };
+    const t = setTimeout(() => done('-'), SW_REPLY_MS);
+    navigator.serviceWorker.addEventListener('message', onMsg);
     sw.postMessage('version');
   });
 }
@@ -74,15 +74,15 @@ async function show(path, params) {
 
 async function registerSw() {
   if (!navigator.serviceWorker) return;
-  const hadController = !!navigator.serviceWorker.controller;
   const reg = await navigator.serviceWorker.register('./sw.js');
   const offer = (w) => showToast('새 버전이 있어요', { label: '업데이트', onAction: () => w.postMessage('skipWaiting') });
+  const watch = (w) => w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
   if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
-  reg.addEventListener('updatefound', () => {
-    const w = reg.installing;
-    w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
-  });
-  if (hadController) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+  if (reg.installing) watch(reg.installing);
+  reg.addEventListener('updatefound', () => watch(reg.installing));
+  // The first claim of an uncontrolled page is not an update; every later change reloads once.
+  let had = !!navigator.serviceWorker.controller, reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloading) { reloading = true; location.reload(); } had = true; });
   const check = () => reg.update().catch(() => {});
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   addEventListener('online', check);

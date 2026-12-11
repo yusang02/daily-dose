@@ -1,7 +1,7 @@
 import { DAILY_N } from '../config.js';
 import { esc } from '../html.js';
 import { getSettings, setSetting, exportAll, restoreAll } from '../store.js';
-import { validateBackup, backupFileName } from '../backup.js';
+import { validateBackup, backupFileName, DAY } from '../backup.js';
 import { applyTheme, getVersion } from '../app.js';
 import { bindStepper, stepperHtml, confirmSheet, showToast } from './common.js';
 import { fire } from '../router.js';
@@ -44,12 +44,18 @@ const segHtml = (key, cur) => `<div class="row"><div class="row-name">${SEG[key]
 
 function backupAge(at) {
   if (at === null) return '아직 없음';
-  const days = Math.floor((Date.now() - at) / 86400000);
+  const days = Math.floor((Date.now() - at) / DAY);
   return days < 1 ? '오늘' : `${days}일 전`;
 }
 
+// Built ahead of the tap: iOS only allows navigator.share right after a user gesture, so nothing may be awaited before it.
+let backupFile = null;
+const prepareBackup = async () => {
+  backupFile = new File([JSON.stringify(await exportAll())], backupFileName(new Date()), { type: 'application/json' });
+};
+
 async function exportBackup() {
-  const file = new File([JSON.stringify(await exportAll())], backupFileName(new Date()), { type: 'application/json' });
+  const file = backupFile ?? (await prepareBackup(), backupFile);
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
   } else {
@@ -61,7 +67,8 @@ async function exportBackup() {
 }
 
 export async function render(root) {
-  const [s, persisted, version] = await Promise.all([getSettings(), navigator.storage?.persisted?.() ?? false, getVersion()]);
+  backupFile = null;
+  const [s, persisted, version] = await Promise.all([getSettings(), navigator.storage?.persisted?.() ?? false, getVersion(), prepareBackup()]);
   root.innerHTML = `<h1 class="title">설정</h1>
     <div class="list">
       <div class="row"><div class="row-name">하루 목표량</div>${stepperHtml(s.dailyN ?? DAILY_N.initial)}<div class="caption">다음 Dose부터 적용</div></div>
@@ -77,7 +84,7 @@ export async function render(root) {
     </div>
     <div class="section-title">정보</div>
     <div class="list"><div class="row row-head"><span>앱 버전</span><span class="caption">${esc(version)}</span></div></div>`;
-  bindStepper(root, (v) => setSetting('dailyN', v));
+  bindStepper(root, async (v) => { await setSetting('dailyN', v); await prepareBackup(); });
   root.onclick = async (e) => {
     const b = e.target.closest('.seg button');
     if (b) {
@@ -86,6 +93,7 @@ export async function render(root) {
       await setSetting(key, v);
       b.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
       if (key === 'theme') applyTheme(v);
+      await prepareBackup();
     } else if (e.target.closest('#restore')) restoreFromFile();
     else if (e.target.closest('#export')) {
       try { await exportBackup(); fire(); } catch { showToast('내보내지 못했어요'); }

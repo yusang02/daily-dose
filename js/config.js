@@ -10,3 +10,4 @@ export const CACHE_PREFIX = 'daily-dose-';
 export const DEFAULT_SETTINGS = { dailyN: null, quizDirection: 'front', ttsAuto: false, theme: 'system', currentDeck: null, lastBackupAt: null };
 export const SWIPE = { slop: 10, commit: 0.5, decel: 0.998, window: 100, enter: 30, exit: 1.1, rubber: 0.55 };
 export const TTS_WAIT_MS = 1000;
+export const SW_REPLY_MS = 1000;

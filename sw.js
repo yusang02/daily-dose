@@ -44,7 +44,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/decks/')) return;
-  e.respondWith(caches.match(req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true })
+  e.respondWith(caches.open(CACHE).then((c) => c.match(req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true }))
     .then((hit) => hit || fetch(req)));
 });
 
