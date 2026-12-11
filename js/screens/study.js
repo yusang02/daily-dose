@@ -18,7 +18,7 @@ export async function render(root, params) {
   const cardNow = () => cards.get(s.cardIds[s.studyIndex]);
   const draw = () => {
     if (s.studyDone) {
-      root.innerHTML = `<div class="run done"><h2 class="title" tabindex="-1">학습을 마쳤어요</h2><p class="muted">${s.cardIds.length}장을 모두 봤어요</p>
+      root.innerHTML = `<div class="run done"><h2 class="title" tabindex="-1">학습을 마쳤어요</h2><p class="muted">${s.cardIds.length}개를 모두 봤어요</p>
         <a class="btn primary" href="#/quiz/run/${params.kind}">퀴즈 풀기 ${icon('chevronRight')}</a>
         <button class="btn" data-act="again">처음부터 다시 보기</button></div>`;
       root.querySelector('.title').focus({ preventScroll: true });

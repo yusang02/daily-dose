@@ -21,7 +21,7 @@ export function restoreFromFile() {
         if (!v.ok) { showToast(v.error); return resolve(); }
         document.querySelector('.toast')?.remove(); // a stale error toast would sit above the sheet
         const ok = await confirmSheet({
-          title: '백업으로 복원', body: `덱 ${v.counts.decks}개, 카드 ${v.counts.cards}장으로 전부 교체합니다`, confirmLabel: '복원', danger: true,
+          title: '백업으로 복원', body: `덱 ${v.counts.decks}개, 카드 ${v.counts.cards}개로 전부 교체합니다`, confirmLabel: '복원', danger: true,
         });
         if (!ok) return resolve();
         await restoreAll(data);
