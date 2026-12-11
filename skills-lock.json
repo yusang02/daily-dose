@@ -1,0 +1,46 @@
+{
+  "skills": {
+    "apple-design": {
+      "commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+      "computedHash": "431b1fa8b7046af942eaaaaf4875ba635c0376b576e526e6f64721a1fbd2f9e0",
+      "installMode": "copy",
+      "skillPath": "skills/apple-design/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "apple-design-dickwu": {
+      "commit": "244c4464ceac61de5aedbf5e406fe4734bade999",
+      "computedHash": "11d669ab8b12baf2f7010628a986975a73d10a7ed16a7c2095363f80c8c74c96",
+      "installMode": "copy",
+      "skillName": "apple-design",
+      "skillPath": "SKILL.md",
+      "source": "dickwu/apple-design-skill",
+      "sourceType": "github"
+    },
+    "find-skills": {
+      "commit": "d6a9216cb6f70efaec9906aa923dd4a3d4b1f5a3",
+      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",
+      "installMode": "copy",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "installMode": "copy",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "de544d8daf3a6da0c6e55fee8b0c136bef0b1b8e",
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40",
+      "installMode": "copy",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
