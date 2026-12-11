@@ -66,7 +66,8 @@
 | `--type-callout` | 15px / 1.45 / 400 | 상세 블록 내용 (변형, 짝꿍, 예문, 뉘앙스, 메모) |
 | `--type-caption` | 13px / 1.35 / 500 | 카운트 `3 / 10`, 배지, 진행 글자 |
 
-- 크기는 `rem`으로 쓰고 `html { font-size: 100% }`. 사용자가 브라우저 글자 크기를 키우면 함께 커진다
+- 크기는 `rem`으로 쓰고 `html { font-size: 106.25%; font: -apple-system-body }`. 1rem = 본문 17px. iOS에서는 설정 → 손쉬운 사용 → 더 큰 텍스트(Dynamic Type)를 따라 함께 커지고, `-apple-system-body`를 모르는 브라우저는 17px에 머문다
+- 토큰 크기는 px÷17로 적는다: `calc(34rem / 17)` = 기본 글자 크기에서 34px
 - 긴 단어·구동사: `--type-word`는 `overflow-wrap: anywhere`, 두 줄까지 허용하고 줄어들게 하지 않는다
 - 발음 기호 `pron`은 `--type-body` + `--text-2`. 예문 번역 `example_ko`는 `--type-callout` + `--text-2`
 - 12px 미만 글자는 쓰지 않는다
@@ -81,7 +82,17 @@
 | `--radius-l` | 22px (카드, 시트 위쪽) |
 | `--tap` | 44px (모든 터치 영역 최소) |
 | `--icon` | 24px (아이콘), 탭 바 아이콘 26px |
-| `--tabbar-h` | 49px + `env(safe-area-inset-bottom)` |
+| `--tabbar-h` | 49px + `env(safe-area-inset-bottom)` (최소 높이, 큰 글자에서는 늘어난다) |
+| `--header-h` | 52px (헤더 최소 높이, 위쪽 safe area 별도) |
+| `--btn-h` | 50px (기본 버튼 높이) |
+| `--grade-h` | 52px (채점 버튼 높이) |
+| `--dot` | 8px (백업 알림 점) |
+| `--bar-h` | 8px (진행 막대 높이) |
+| `--icon-s` | `calc(20rem / 17)` (글자 옆 작은 아이콘, 기본 20px) |
+| `--hairline` | 1px (구분선) |
+| `--border` | 1.5px (틀림 배지 테두리) |
+| `--border-strong` | 2px (포커스 링, 강조 테두리) |
+| `--sheet-max` | 85vh (시트 최대 높이) |
 
 - 화면 좌우 여백 `--space-4`, 카드 안쪽 여백 `--space-5`
 - 그림자는 쓰지 않는다. 카드는 `--surface` on `--bg`로 구분 (다크에서도 같은 방식)
@@ -243,7 +254,7 @@
 
 ## 7. 모션 기준
 
-세부 곡선과 제스처는 `apple-design` skill이 Task 9에서 정한다. 이 문서는 범위만 둔다.
+범위는 아래 표, 실제 값(`apple-design` skill로 정함)은 표 아래 "정한 값".
 
 | 상황 | 시간 |
 |---|---|
@@ -252,8 +263,24 @@
 | 카드 넘기기(스와이프 완료) | 250–350ms, 스프링 |
 | 시트 열기 / 닫기 | 300ms / 220ms (닫힘이 더 빠르게) |
 
+- 토큰: `--dur-press` .1s, `--dur-open` .3s, `--dur-close` .22s (JS도 `--dur-close`를 읽어 시트를 치운다). reduced-motion에서는 셋 다 .12s
 - `transform`과 `opacity`만 움직인다 (`width`, `height`, `top` 애니메이션 금지)
 - `prefers-reduced-motion: reduce`: 이동 대신 120ms 페이드
+
+**정한 값 (Task 9, apple-design)**
+
+| 토큰 | 값 | 쓰임 |
+|---|---|---|
+| `--dur-swipe-out` | .14s | 스와이프 확정: 현재 카드가 놓은 자리에서 화면 밖으로 (`--ease-settle`) |
+| `--dur-swipe-in` | .16s | 새 카드가 반대쪽에서 들어옴. 나가기+들어오기 = 300ms. 놓았다가 제자리로 돌아가는 스프링 복귀는 두 값의 합 300ms |
+| `--dur-flip` | .24s | 퀴즈 뒤집기(뜻이 아래에서 떠오름), 더 보기 펼침(투명도+살짝 위로) |
+| `--ease-settle` | `cubic-bezier(.2, .9, .3, 1)` | 감쇠비 1.0에 가까운 부드러운 정착 (오버슈트 없음) |
+| `--ease-spring` | `cubic-bezier(.34, 1.35, .64, 1)` | 감쇠비 약 .8: 놓았을 때 원위치 복귀에만 (가속이 있었던 제스처) |
+
+- 카드는 드래그 중 손가락과 1:1 (잡은 위치 유지). 가로 이동이 10px을 넘고 세로보다 클 때만 스와이프로 확정하고 그때 포인터를 잡는다. 놓을 때 속도로 멈출 위치를 투영한다: `dx + v·0.998/(1−0.998)/1000` (v는 최근 100ms 평균 px/s). 투영 거리가 카드 너비의 절반을 넘으면 다음/이전, 아니면 복귀 (값은 `config.js`의 `SWIPE`)
+- 첫 카드에서 이전 방향 드래그는 고무줄처럼 저항하고 돌아온다
+- `reduced-motion`: 이동 없이 120ms 페이드. `--dur-swipe-*`, `--dur-flip`도 .12s
+- 시트는 기존 값 그대로 (손가락 제스처가 없는 등장이라 감쇠비 1.0, 오버슈트 없음). 시트 열기 곡선만 `--ease-settle`
 
 ## 8. 접근성 체크리스트 (구현·리뷰 공통)
 

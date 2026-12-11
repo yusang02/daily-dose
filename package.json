@@ -1,0 +1,6 @@
+{
+  "name": "daily-dose",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "cd tests && node --test" }
+}
