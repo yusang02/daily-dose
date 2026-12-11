@@ -15,11 +15,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #view { flex: 1; overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-left)); }
 #tabbar { flex: none; display: flex; background: var(--surface); border-top: var(--hairline) solid var(--sep);
-  min-height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom); }
-#tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
+  min-height: var(--tabbar-h); padding: var(--space-1) 0 calc(var(--space-1) + env(safe-area-inset-bottom)); }
+#tabbar a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--space-1);
   color: var(--text-2); text-decoration: none; font: var(--type-caption); min-height: var(--tap); }
-#tabbar a .icon { width: var(--icon-tab); height: var(--icon-tab); }
-#tabbar a[aria-current="page"] { color: var(--accent); }
+/* the pill is drawn on every tab so selection never shifts the layout; only the selected one is filled */
+#tabbar a .icon { box-sizing: content-box; width: var(--icon-tab); height: var(--icon-tab); padding: var(--space-1) var(--space-4); border-radius: var(--radius-m); }
+#tabbar a[aria-current="page"] { color: var(--accent); font-weight: 700; }
+#tabbar a[aria-current="page"] .icon { background: var(--fill); }
 .onboarding #header, .onboarding #tabbar { display: none; }
 
 /* header */
@@ -36,7 +38,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--btn-h); border-radius: var(--radius-m);
   font: var(--type-body); font-weight: 600; background: var(--surface-2); color: var(--text); transition: filter var(--dur-press); }
 .btn:active { filter: brightness(.92); }
-.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.primary { background: var(--fill); color: var(--text); }
 .btn.danger { background: var(--wrong); color: var(--on-status); }
 .btn.text { background: none; color: var(--accent); min-height: var(--tap); width: auto; padding: 0 var(--space-3); font-weight: 500; }
 .btn.small { width: auto; min-height: var(--tap); padding: 0 var(--space-4); }
@@ -167,6 +169,6 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 /* settings */
 .seg { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
 .seg button { flex: 1; min-height: var(--tap); border-radius: var(--radius-s); background: var(--surface-2); font: var(--type-callout); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--fill); color: var(--text); font-weight: 600; }
 .list .row .btn { min-height: var(--tap); }
 .list .row .stepper { margin-top: var(--space-2); }

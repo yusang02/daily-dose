@@ -1,10 +1,10 @@
 /* Tokens from docs/design-system.md ch.2-4. Change the doc first. */
 :root {
-  --bg: #F2F4F3; --surface: #FFFFFF; --surface-2: #E8EDEC;
-  --text: #142321; --text-2: #4B5B59; --sep: #C9D3D1;
-  --accent: #0F766E; --on-accent: #FFFFFF;
-  --right: #15803D; --wrong: #C2410C; --on-status: #FFFFFF;
-  --star: #B45309; --scrim: rgb(0 0 0 / .32);
+  --bg: #F6F0D7; --surface: #FFFCF0; --surface-2: #ECE7C9; --fill: #C5D89D;
+  --text: #1E2616; --text-2: #555E45; --sep: #D3CEAE;
+  --accent: #4F5B3A;
+  --right: #3D6B27; --wrong: #B4470F; --on-status: #FFFCF0;
+  --star: #9A5B0B; --scrim: rgb(0 0 0 / .32);
 
   --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --type-word: 700 calc(34rem / 17)/1.2 var(--font);
@@ -16,7 +16,7 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --radius-s: 8px; --radius-m: 14px; --radius-l: 22px;
   --tap: 44px; --icon: 24px; --icon-tab: 26px;
-  --tabbar-h: calc(49px + env(safe-area-inset-bottom));
+  --tabbar-h: calc(64px + env(safe-area-inset-bottom));
   --header-h: 52px; --btn-h: 50px; --grade-h: 52px; --dot: 8px; --bar-h: 8px; --icon-s: calc(20rem / 17);
   --hairline: 1px; --border: 1.5px; --border-strong: 2px; --sheet-max: 85vh;
   --dur-press: .1s; --dur-open: .3s; --dur-close: .22s;
@@ -25,20 +25,20 @@
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #0E1413; --surface: #18211F; --surface-2: #222D2B;
-  --text: #E8EFED; --text-2: #A3B3B0; --sep: #3A4846;
-  --accent: #2DD4BF; --on-accent: #04201C;
-  --right: #4ADE80; --wrong: #FB923C; --on-status: #04201C;
-  --star: #FBBF24; --scrim: rgb(0 0 0 / .56);
+  --bg: #151910; --surface: #1F2518; --surface-2: #2B3222; --fill: #44552F;
+  --text: #F6F0D7; --text-2: #C2BEA3; --sep: #3B4330;
+  --accent: #C5D89D;
+  --right: #A8D483; --wrong: #F2A064; --on-status: #151910;
+  --star: #E9BD55; --scrim: rgb(0 0 0 / .56);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0E1413; --surface: #18211F; --surface-2: #222D2B;
-    --text: #E8EFED; --text-2: #A3B3B0; --sep: #3A4846;
-    --accent: #2DD4BF; --on-accent: #04201C;
-    --right: #4ADE80; --wrong: #FB923C; --on-status: #04201C;
-    --star: #FBBF24; --scrim: rgb(0 0 0 / .56);
+    --bg: #151910; --surface: #1F2518; --surface-2: #2B3222; --fill: #44552F;
+    --text: #F6F0D7; --text-2: #C2BEA3; --sep: #3B4330;
+    --accent: #C5D89D;
+    --right: #A8D483; --wrong: #F2A064; --on-status: #151910;
+    --star: #E9BD55; --scrim: rgb(0 0 0 / .56);
     color-scheme: dark;
   }
 }
