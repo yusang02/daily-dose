@@ -1,7 +1,8 @@
 import { DAILY_N } from '../config.js';
 import { esc } from '../html.js';
 import { icon } from './icons.js';
-import { getSettings, listDecks } from '../store.js';
+import { getSettings, listDecks, getCards, getOrCreateDose, getSession, startListSession, resetDeck } from '../store.js';
+import { isFinished, quizDone } from '../dose.js';
 
 export function stepperHtml(value) {
   const { min, max } = DAILY_N;
@@ -80,11 +81,64 @@ export function showToast(text, { label = '닫기', onAction } = {}) {
   document.body.append(t);
 }
 
-// Minimal stub: Task 9 replaces this with the Dose / wrong / starred lists.
+const LABEL = { study: '학습', quiz: '퀴즈' };
+const LIST_ROWS = [['wrong', '틀린 카드'], ['starred', '별표한 카드']];
+
+// Position shown as "이어하기 3/8": study = card being viewed, quiz = cards answered.
+function resume(mode, s) {
+  if (!s || isFinished(s)) return null;
+  const n = s.cardIds.length;
+  if (mode === 'study') return s.studyIndex > 0 ? `${s.studyIndex + 1}/${n}` : null;
+  return s.quiz?.index > 0 ? `${s.quiz.index}/${n}` : null;
+}
+
+// Same first screen for study and quiz: Dose, then the wrong / starred lists.
 export async function sessionHome(root, { mode }) {
+  root.onclick = null;
   const [settings, decks] = await Promise.all([getSettings(), listDecks()]);
-  const deck = decks.find((d) => d.id === settings.currentDeck);
-  root.innerHTML = deck
-    ? `<h1 class="title">${esc(deck.name)}</h1><p class="muted">${mode === 'study' ? '학습' : '퀴즈'} 화면은 준비 중이에요</p>`
-    : '<p class="empty">덱 탭에서 덱을 추가하세요</p>';
+  const deck = decks.find((d) => d.id === settings.currentDeck) ?? decks[0];
+  if (!deck) { root.innerHTML = '<p class="empty">덱 탭에서 덱을 추가하세요</p><a class="btn primary" href="#/decks">덱 탭으로</a>'; return; }
+  const [cards, dose] = await Promise.all([getCards(deck.id), getOrCreateDose(deck.id)]);
+  const lists = await Promise.all(LIST_ROWS.map(async ([kind]) => {
+    let s = await getSession(deck.id, kind);
+    if (s && isFinished(s)) s = await startListSession(deck.id, kind); // finished snapshots are replaced on the next entry (spec 5.4)
+    return s;
+  }));
+  const counts = { wrong: cards.filter((c) => c.status === 'wrong').length, starred: cards.filter((c) => c.starred).length };
+
+  let doseHtml;
+  if (!dose) {
+    doseHtml = `<section class="panel"><h2 class="title">덱 완료</h2><p class="muted">모든 카드를 맞혔어요</p>
+      <button class="btn primary" data-act="reset">처음부터 다시</button></section>`;
+  } else {
+    const done = quizDone(dose);
+    const r = resume(mode, dose);
+    const label = mode === 'study' ? (r ? '학습 이어하기' : dose.studyDone ? '학습 다시 보기' : '학습 시작')
+      : done ? '결과 보기' : r ? '퀴즈 이어하기' : '퀴즈 시작';
+    const prog = mode === 'study' ? (r ?? `${dose.cardIds.length}장`) : (dose.quiz ? `${Math.min(dose.quiz.index, dose.cardIds.length)} / ${dose.cardIds.length}` : `${dose.cardIds.length}장`);
+    doseHtml = `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog.replace('/', ' / '))}</span></div>
+      <a class="btn primary" href="#/${mode}/run/dose">${label}</a></section>`;
+  }
+  const rows = LIST_ROWS.map(([kind, name], i) => {
+    const n = counts[kind], r = resume(mode, lists[i]);
+    const text = `<span class="row-name">${name}</span><span class="muted">${n}장${r ? ` · 이어하기 ${r}` : ''}</span>${icon('chevronRight')}`;
+    return n > 0 || r ? `<a class="row link" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
+  }).join('');
+  root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}<div class="list">${rows}</div>`;
+  root.onclick = async (e) => {
+    if (!e.target.closest('[data-act="reset"]')) return;
+    if (!await confirmSheet({ title: `처음부터 다시: ${deck.name}`, body: '모든 진행 기록이 지워집니다', confirmLabel: '다시 시작', danger: true })) return;
+    try { await resetDeck(deck.id); } catch { showToast('처리하지 못했어요'); }
+    sessionHome(root, { mode });
+  };
+}
+
+// Session + its deck's cards for a run screen; null when there is nothing to run (caller shows the home list).
+export async function loadRun(kind) {
+  const [settings, decks] = await Promise.all([getSettings(), listDecks()]);
+  const deck = decks.find((d) => d.id === settings.currentDeck) ?? decks[0];
+  if (!deck) return null;
+  const s = kind === 'dose' ? await getOrCreateDose(deck.id) : (await getSession(deck.id, kind)) ?? await startListSession(deck.id, kind);
+  if (!s) return null;
+  return { deck, settings, s, cards: new Map((await getCards(deck.id)).map((c) => [c.id, c])) };
 }
