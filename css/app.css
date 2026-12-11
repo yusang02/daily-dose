@@ -133,7 +133,7 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .d-row dt { font: var(--type-caption); color: var(--text-2); padding-top: .15em; }
 .d-row dd { margin: 0; font: var(--type-callout); overflow-wrap: anywhere; }
 .reveal { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--text-2); font: var(--type-callout); min-height: var(--tap); }
-.more { width: 100%; justify-content: center; gap: var(--space-1); }
+.more { width: 100%; justify-content: flex-start; padding: 0; gap: var(--space-1); }
 .more .icon { width: var(--icon-s); height: var(--icon-s); transition: transform var(--dur-flip) var(--ease-settle); }
 .more[aria-expanded="true"] .icon { transform: rotate(180deg); }
 .pager { flex: none; display: flex; align-items: center; justify-content: center; gap: var(--space-5); min-height: var(--tap); }
@@ -160,3 +160,4 @@ a.btn { text-decoration: none; gap: var(--space-1); }
   .btn, .grade { transition: none; }
   .more .icon { transition: none; }
 }
+.result .muted { text-align: center; margin: 0; }
