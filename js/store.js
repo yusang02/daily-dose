@@ -50,7 +50,7 @@ export const previewImport = (name, parsed) => db.tx(['decks', 'cards'], 'readon
   return { target, ...mergeSummary(planMerge(target.id, existing, parsed), existing) };
 });
 
-export function importDeck({ name, cards, hash, repoFile = null }) {
+export async function importDeck({ name, cards, hash, repoFile = null }) {
   const n = checkName(name);
   return db.tx(STORES, 'readwrite', async (s) => {
     const decks = await db.req(s.decks.getAll());
@@ -74,12 +74,14 @@ export function importDeck({ name, cards, hash, repoFile = null }) {
   });
 }
 
-export function renameDeck(deckId, name) {
+export async function renameDeck(deckId, name) {
   const n = checkName(name);
   return db.tx(['decks'], 'readwrite', async (s) => {
     const decks = await db.req(s.decks.getAll());
     if (decks.some((d) => d.id !== deckId && sameDeckName(d.name, n))) throw new Error('이미 있는 이름이에요');
-    await put(s.decks, { ...decks.find((d) => d.id === deckId), name: n });
+    const deck = decks.find((d) => d.id === deckId);
+    if (!deck) throw new Error('덱을 찾을 수 없어요');
+    await put(s.decks, { ...deck, name: n });
   });
 }
 
@@ -145,6 +147,6 @@ export const exportAll = () => db.tx(STORES, 'readonly', async (s) => {
 
 export const restoreAll = (backup) => db.tx(STORES, 'readwrite', async (s) => {
   for (const n of STORES) await db.req(s[n].clear());
-  for (const n of ['decks', 'cards', 'sessions']) for (const r of backup[n]) await put(s[n], r);
+  for (const n of ['decks', 'cards', 'sessions']) for (const r of backup[n]) await db.req(s[n].put(r)); // deliberate exception to put(): keep the backup's updatedAt
   for (const [key, value] of Object.entries(backup.settings)) await put(s.settings, { key, value });
 });
