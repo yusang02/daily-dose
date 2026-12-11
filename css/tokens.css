@@ -1,10 +1,10 @@
 /* Tokens from docs/design-system.md ch.2-4. Change the doc first. */
 :root {
-  --bg: #F6F0D7; --surface: #FFFCF0; --surface-2: #ECE7C9; --fill: #C5D89D;
-  --text: #1E2616; --text-2: #555E45; --sep: #D3CEAE;
-  --accent: #4F5B3A;
-  --right: #3D6B27; --wrong: #B4470F; --on-status: #FFFCF0;
-  --star: #9A5B0B; --scrim: rgb(0 0 0 / .32);
+  --bg: #EEF5F9; --surface: #FFFFFF; --surface-2: #E1ECF2; --fill: #B4E1EB; --highlight: #F9E8A2;
+  --text: #13263B; --text-2: #475B6E; --sep: #C9D8E2;
+  --accent: #2D5B86;
+  --right: #24734A; --wrong: #B0450D; --on-status: #FFFFFF;
+  --star: #8A6100; --scrim: rgb(0 0 0 / .32); --shadow-float: 0 2px 12px rgb(19 38 59 / .18);
 
   --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --type-word: 700 calc(40rem / 17)/1.15 var(--font);
@@ -18,7 +18,7 @@
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --radius-s: 8px; --radius-m: 14px; --radius-l: 22px;
   --tap: 44px; --icon: 24px; --icon-tab: 26px;
-  --tabbar-h: calc(64px + env(safe-area-inset-bottom));
+  --tabbar-h: calc(49px + env(safe-area-inset-bottom));
   --header-h: 52px; --btn-h: 50px; --grade-h: 52px; --dot: 8px; --bar-h: 8px; --icon-s: calc(20rem / 17);
   --hairline: 1px; --border: 1.5px; --border-strong: 2px; --sheet-max: 85vh;
   --dur-press: .1s; --dur-open: .3s; --dur-close: .22s;
@@ -28,20 +28,20 @@
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #151910; --surface: #1F2518; --surface-2: #2B3222; --fill: #44552F;
-  --text: #F6F0D7; --text-2: #C2BEA3; --sep: #3B4330;
-  --accent: #C5D89D;
-  --right: #A8D483; --wrong: #F2A064; --on-status: #151910;
-  --star: #E9BD55; --scrim: rgb(0 0 0 / .56);
+  --bg: #0D1620; --surface: #16212D; --surface-2: #212E3C; --fill: #2A4862; --highlight: #F9E8A2;
+  --text: #EAF2F8; --text-2: #A7BACA; --sep: #2C3B4B;
+  --accent: #95BDD7;
+  --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620;
+  --star: #F9E8A2; --scrim: rgb(0 0 0 / .56); --shadow-float: 0 2px 12px rgb(0 0 0 / .5);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #151910; --surface: #1F2518; --surface-2: #2B3222; --fill: #44552F;
-    --text: #F6F0D7; --text-2: #C2BEA3; --sep: #3B4330;
-    --accent: #C5D89D;
-    --right: #A8D483; --wrong: #F2A064; --on-status: #151910;
-    --star: #E9BD55; --scrim: rgb(0 0 0 / .56);
+    --bg: #0D1620; --surface: #16212D; --surface-2: #212E3C; --fill: #2A4862; --highlight: #F9E8A2;
+    --text: #EAF2F8; --text-2: #A7BACA; --sep: #2C3B4B;
+    --accent: #95BDD7;
+    --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620;
+    --star: #F9E8A2; --scrim: rgb(0 0 0 / .56); --shadow-float: 0 2px 12px rgb(0 0 0 / .5);
     color-scheme: dark;
   }
 }
