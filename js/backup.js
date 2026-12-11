@@ -34,6 +34,7 @@ const SETTING_OK = {
 const settingsOk = (s) => isObj(s) && Object.entries(s).every(([k, v]) => Object.hasOwn(DEFAULT_SETTINGS, k) && SETTING_OK[k](v));
 const deckOk = (d) => isObj(d) && isStr(d.id) && isStr(d.name);
 const cardOk = (c) => isObj(c) && CARD_KEYS.every((k) => c[k] !== undefined && c[k] !== null)
+  && isStr(c.front) && isStr(c.back) && (c.pos === undefined || isStr(c.pos)) // senses() splits back and pos
   && oneOf('new', 'wrong', 'right')(c.status) && (c.starred === undefined || typeof c.starred === 'boolean')
   && ['forms', 'collocations'].every((k) => c[k] === undefined || strArr(c[k]));
 const quizOk = (q) => q === null || (isObj(q) && strArr(q.order) && Number.isInteger(q.index) && isObj(q.results));
