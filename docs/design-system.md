@@ -86,13 +86,41 @@
 - 화면 좌우 여백 `--space-4`, 카드 안쪽 여백 `--space-5`
 - 그림자는 쓰지 않는다. 카드는 `--surface` on `--bg`로 구분 (다크에서도 같은 방식)
 
-## 5. 아이콘
+## 5. 아이콘과 이모지
 
-- 구조 아이콘(탭, 설정, 별, 스피커, 더 보기, 이전/다음)은 **인라인 SVG**. 이모지는 플랫폼마다 모양이 다르고 색 토큰을 못 따르기 때문 (ui-ux-pro-max pro-rules)
-  - 설계 문서 스케치의 ⭐ ⚙️ 🔊 ❌는 이 SVG 아이콘을 뜻한다. "덱 완료 🎉" 같은 문장 속 이모지는 글자로 그대로 둔다
-- Lucide 아이콘 모양을 참고해 손으로 옮겨 `js/screens/icons.js`에 `export const ICON = { star, starFill, gear, speaker, chevronDown, chevronLeft, chevronRight, book, check, layers }` 문자열로 둔다 (라이브러리 설치 없음)
-- 선 굵기 2px, `stroke="currentColor"`, 크기 `--icon`. 같은 위계에서 채움/윤곽을 섞지 않는다 (⭐ 꺼짐 = 윤곽, 켜짐 = 채움 `--star`, 이 쌍만 예외)
-- 아이콘만 있는 버튼은 `aria-label` 필수 (`"별표"`, `"발음 듣기"`, `"설정"`). ⭐는 `aria-pressed`
+**화면에는 이모지를 쓰지 않는다.** 아이콘 자리는 SVG, 그 밖은 글자. 이모지는 플랫폼마다 모양이 다르고 색 토큰을 못 따르며 화면을 가볍게 만든다 (ui-ux-pro-max pro-rules).
+
+### 아이콘으로 쓰는 곳 (12개, 이것만)
+
+| 키 (`ICON`) | Lucide 이름 | 쓰는 곳 | `aria-label` |
+|---|---|---|---|
+| `settings` | settings | 헤더 우측 설정 | 설정 |
+| `star` | star | 별표 토글 (꺼짐 윤곽, 켜짐 채움 + `--star`) | 별표, `aria-pressed` |
+| `speaker` | volume-2 | 발음 듣기 | 발음 듣기 |
+| `chevronLeft` | chevron-left | 이전 카드, 뒤로 가기 (`‹ 학습`, 글자와 함께) | 이전 카드 / (뒤로 가기는 글자가 이름) |
+| `chevronRight` | chevron-right | 다음 카드, 목록 행 끝 화살표(장식) | 다음 카드 |
+| `chevronDown` | chevron-down | 덱 선택, 퀴즈 더 보기 (글자와 함께, 장식) | - |
+| `study` | book-open | 하단 탭 학습 (글자와 함께) | - |
+| `quiz` | circle-check | 하단 탭 퀴즈 (글자와 함께) | - |
+| `decks` | layers | 하단 탭 덱 (글자와 함께) | - |
+| `more` | ellipsis | 덱 메뉴 | 덱 메뉴 |
+| `minus` | minus | 목표량 스테퍼 | 줄이기 |
+| `plus` | plus | 목표량 스테퍼 | 늘리기 |
+
+### 글자로만 쓰는 곳
+
+- 학습·퀴즈 첫 화면 목록: "틀린 카드 12장", "별표한 카드 5장" (앞에 아이콘 없음, 끝에 장식 화살표만)
+- 상태: "틀림" 배지, "맞았다 / 틀렸다", "맞힘 45 · 틀림 8"
+- 버튼: 학습 시작, 퀴즈 풀기, 재도전, 다음 Dose, CSV 가져오기, 추가, 업데이트, 닫기, 취소
+- 화면 문구: "덱 완료", "새 버전이 있어요", "탭해서 뜻 보기"
+- 설계 문서 스케치의 ▶ ✕ ☆ 같은 기호는 자리 표시일 뿐, 화면에 그대로 쓰지 않는다
+
+### 구현
+
+- **`js/screens/icons.js` (작성 완료):** lucide-static 1.90.0 (ISC License)의 SVG 내부 도형만 복사해 넣은 파일. 의존성 없음, 오프라인 동작. 파일 맨 위에 출처와 라이선스 주석
+- 사용법: `icon(name, { filled = false }) -> string`. `<svg class="icon" ... aria-hidden="true">`를 돌려준다. 이름(접근 가능한 이름)은 아이콘을 감싼 버튼의 `aria-label`이 맡는다
+- 크기는 CSS `.icon { width: var(--icon); height: var(--icon) }`, 탭 바는 26px. 선 굵기 2px, `stroke="currentColor"`라 색은 부모 글자색을 따른다
+- 아이콘을 더 추가할 때: `npm pack lucide-static`으로 받아 `icons/<name>.svg`의 `<svg>` 안쪽 도형만 `ICON`에 한 줄로 추가. 같은 위계에서 채움/윤곽을 섞지 않는다 (별표 켜짐만 예외)
 
 ## 6. 컴포넌트
 
