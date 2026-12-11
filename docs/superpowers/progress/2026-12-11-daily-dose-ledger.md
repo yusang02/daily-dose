@@ -51,3 +51,8 @@ Bundle D opus review STOPPED by user request (out of tokens) before verdict. Ses
 3. Bundle F (Task 14): docs/DEPLOY.md + HIG review via screenshots. Merge to main / iPhone checks = user.
 4. Final whole-branch review on opus. Parked minors: validateBackup shallow, unterminated CSV quote silent, fake-db has no rollback, restoreFromFile pending on picker cancel, swipe locked 300ms mid-flight.
 Rules: implementers sonnet, reviewers opus; commit trailers per session; report to user in Korean.
+Resumed. User: if sonnet codes poorly, use opus. Bundle D opus review re-dispatched (a5fb10d2900088453).
+Bundle D opus review: Needs fixes — I1 list snapshot taken on home render (spec 5.4). Minors 1-5 + nits sent to sonnet a9223e383fa50e1af (fix round 1).
+Bundle D fixes ad5698f, 193afb0; opus re-review a7b041d9ff9867280: Approved. Parked nits: focus after study "처음부터 다시 보기"; skip navigate when startListSession returns null.
+Bundle D: complete (commits 990806b..193afb0)
+BASE bundle E: 193afb0
