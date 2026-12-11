@@ -50,12 +50,12 @@ function backupAge(at) {
 
 // Built ahead of the tap: iOS only allows navigator.share right after a user gesture, so nothing may be awaited before it.
 let backupFile = null;
-const prepareBackup = async () => {
-  backupFile = new File([JSON.stringify(await exportAll())], backupFileName(new Date()), { type: 'application/json' });
-};
+const buildBackup = async () => new File([JSON.stringify(await exportAll())], backupFileName(new Date()), { type: 'application/json' });
+// Never rejects: a failed prebuild only means the file is built at tap time instead.
+const prepareBackup = () => buildBackup().then((f) => { backupFile = f; }, () => { backupFile = null; });
 
 async function exportBackup() {
-  const file = backupFile ?? (await prepareBackup(), backupFile);
+  const file = backupFile ?? await buildBackup();
   if (navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
   } else {
