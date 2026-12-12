@@ -1,7 +1,7 @@
 import { DECK_NAME_MAX, REMOVED_PREVIEW_MAX } from '../config.js';
 import { decodeCsv, parseCsv } from '../csv.js';
 import { esc } from '../html.js';
-import { deleteDeck, findDeckByRepoFile, importDeck, listDecks, previewImport, renameDeck } from '../store.js';
+import { deleteDeck, findDeckByRepoFile, getSettings, importDeck, listDecks, previewImport, renameDeck, setSetting } from '../store.js';
 import { confirmReset, confirmSheet, openSheet, showToast } from './common.js';
 import { icon } from './icons.js';
 import { numHtml, rollTo } from './card.js';
@@ -13,18 +13,23 @@ export async function sha256Hex(text) {
 }
 
 const baseName = (f) => f.replace(/\.csv$/i, '');
-const pct = (n, total) => (total ? (n / total) * 100 : 0);
 const sentence = (p) => `${p.total}개, 맞힘 ${p.right}, 틀림 ${p.wrong}`;
-const stats = (p, right) => `<span>${p.total}개</span><span class="stat"><span class="mark right">${icon('gradeO')}</span>${right}</span><span class="stat"><span class="mark wrong">${icon('gradeX')}</span>${p.wrong}</span>`;
+const oxHtml = (p) => `<span class="stat"><span class="mark right">${icon('gradeO')}</span>${p.right}</span><span class="stat"><span class="mark wrong">${icon('gradeX')}</span>${p.wrong}</span>`;
+const menuBtn = (d) => `<button class="icon-btn" data-act="menu" aria-label="${esc(d.name)} 메뉴" aria-haspopup="dialog">${icon('more')}</button>`;
 
-const deckRow = (d) => {
-  const p = d.progress;
-  return `<div class="row" data-deck="${esc(d.id)}">
-  <div class="row-head"><span class="row-name">${esc(d.name)}</span>
-    <button class="icon-btn" data-act="menu" aria-label="${esc(d.name)} 메뉴" aria-haspopup="dialog">${icon('more')}</button></div>
-  <div class="bar" role="img" aria-label="${sentence(p)}"><span class="bar-right" style="width:${pct(p.right, p.total)}%"></span><span class="bar-wrong" style="width:${pct(p.wrong, p.total)}%"></span></div>
-  <div class="caption stats" aria-hidden="true">${stats(p, numHtml(shown.get(d.id) ?? p.right))}</div></div>`;
-};
+// Current (last used) deck: progress ring, 맞힘 arc then 틀림 arc. pathLength 100 so dash lengths are percents.
+const arc = (cls) => `<circle class="${cls}" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="0 100" />`;
+const heroHtml = (d) => `<section class="panel deck-hero" data-deck="${esc(d.id)}">
+  <div class="hero-top">${menuBtn(d)}</div>
+  <div class="ring" role="img" aria-label="${esc(d.name)}: ${sentence(d.progress)}">
+    <svg viewBox="0 0 100 100" aria-hidden="true">${arc('ring-track')}${arc('ring-right')}${arc('ring-wrong')}</svg>
+    <span class="ring-center" aria-hidden="true">${numHtml(shown.get(d.id) ?? d.progress.right)}<span class="ring-total">/ ${d.progress.total}</span></span>
+  </div>
+  <h2 class="title">${esc(d.name)}</h2><div class="stats caption" aria-hidden="true">${oxHtml(d.progress)}</div></section>`;
+
+const deckRow = (d) => `<div class="row row-head" data-deck="${esc(d.id)}">
+  <button class="deck-pick" data-act="pick"><span class="row-name">${esc(d.name)}</span><span class="stats caption"><span>${d.progress.total}개</span>${oxHtml(d.progress)}</span></button>
+  ${menuBtn(d)}</div>`;
 
 // last 맞힘 count shown per deck in this app run, so a change rolls from the old value
 const shown = new Map();
@@ -35,23 +40,43 @@ export async function render(root) {
   reRender = () => onDecksTab() && render(root);
   const decks = await listDecks();
   if (!onDecksTab()) return;
+  const settings = await getSettings();
+  if (!onDecksTab()) return;
+  const cur = decks.find((d) => d.id === settings.currentDeck) ?? decks[0];
+  const others = decks.filter((d) => d !== cur);
   root.innerHTML = `<div><h1 class="title">덱</h1>
-    <div class="section-title">내 덱</div>
-    ${decks.length ? `<div class="list inset">${decks.map(deckRow).join('')}</div>` : '<p class="empty">아직 덱이 없어요</p>'}
+    ${cur ? heroHtml(cur) : '<p class="empty">아직 덱이 없어요</p>'}
+    ${others.length ? `<button class="more-btn" data-act="more" aria-expanded="false" aria-controls="all-decks">다른 덱 ${others.length}개${icon('chevronDown')}</button>
+      <div class="list inset" id="all-decks" hidden>${others.map(deckRow).join('')}</div>` : ''}
     <div class="section-title">기본 덱</div><div class="list inset" id="repo"><p class="row muted">불러오는 중</p></div></div>
     <div class="import-wrap"><button class="import-btn" data-act="import">${icon('plus')}CSV 가져오기</button></div>
     <input type="file" id="csv-file" accept=".csv,text/csv" hidden>`;
   const byId = new Map(decks.map((d) => [d.id, d]));
-  root.querySelectorAll('.row[data-deck]').forEach((el) => {
-    const right = byId.get(el.dataset.deck).progress.right;
-    rollTo(el.querySelector('.num'), right);
-    shown.set(el.dataset.deck, right);
-  });
+  const hero = root.querySelector('.deck-hero');
+  if (hero) {
+    const { right, wrong, total } = cur.progress, pc = (n) => (total ? (n / total) * 100 : 0);
+    rollTo(hero.querySelector('.num'), right);
+    shown.set(cur.id, right);
+    requestAnimationFrame(() => requestAnimationFrame(() => { // two frames so the 0-length start is painted and the arcs transition
+      hero.querySelector('.ring-track').setAttribute('stroke-dasharray', '100 0');
+      const r = hero.querySelector('.ring-right'), w = hero.querySelector('.ring-wrong');
+      r.setAttribute('stroke-dasharray', `${pc(right)} 100`);
+      r.classList.toggle('empty', !right); w.classList.toggle('empty', !wrong); // a round cap would draw a dot for 0
+      w.setAttribute('stroke-dasharray', `${pc(wrong)} 100`);
+      w.setAttribute('stroke-dashoffset', -pc(right));
+    }));
+  }
   loadRepo(root.querySelector('#repo'));
   root.onclick = (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'import') root.querySelector('#csv-file').click();
+    else if (b.dataset.act === 'more') {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', open);
+      root.querySelector('#all-decks').hidden = !open;
+    }
+    else if (b.dataset.act === 'pick') setSetting('currentDeck', b.closest('[data-deck]').dataset.deck).then(reRender, () => showToast('처리하지 못했어요'));
     else if (b.dataset.act === 'menu') deckMenu(byId.get(b.closest('[data-deck]').dataset.deck));
     else if (b.dataset.act === 'repo') repoImport(b.dataset.file, b.dataset.name);
   };

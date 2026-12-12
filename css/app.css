@@ -261,3 +261,25 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
   background: var(--highlight); color: var(--on-highlight); margin-bottom: var(--space-1); }
 .quiz-badge .icon { width: 62%; height: 62%; stroke-width: var(--grade-stroke); }
 .btn.quiz-cta { background: var(--highlight); color: var(--on-highlight); font-weight: 700; }
+
+/* deck tab: current deck as a progress ring, the rest behind "다른 덱" */
+.deck-hero { align-items: center; text-align: center; padding-top: var(--space-2); }
+.hero-top { align-self: stretch; display: flex; justify-content: flex-end; margin-right: calc(var(--space-2) * -1); }
+.hero-top .icon-btn { color: var(--text-2); }
+.ring { position: relative; width: calc(168rem / 17); aspect-ratio: 1; margin-top: calc(var(--space-4) * -1); }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray var(--dur-count) var(--ease-settle), stroke-dashoffset var(--dur-count) var(--ease-settle); }
+.ring-track { stroke: var(--surface-2); stroke-linecap: butt; }
+.ring-right { stroke: var(--right); }
+.ring-wrong { stroke: var(--wrong); }
+.ring-center { position: absolute; inset: 0; display: flex; align-items: baseline; justify-content: center; align-content: center; flex-wrap: wrap; gap: var(--space-1); }
+.ring-center .num { font: var(--type-word); }
+.ring-total { font: var(--type-body); color: var(--text-2); }
+.deck-hero .stats { justify-content: center; font: var(--type-body); }
+.more-btn { display: flex; align-items: center; justify-content: center; gap: var(--space-1); width: 100%; min-height: var(--tap); color: var(--accent); font: var(--type-callout); font-weight: 600; }
+.more-btn .icon { width: var(--icon-s); height: var(--icon-s); transition: transform var(--dur-press); }
+.more-btn[aria-expanded="true"] .icon { transform: rotate(180deg); }
+#all-decks { margin-top: var(--space-2); }
+.deck-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-height: var(--tap); text-align: left; }
+.list.inset > .row[data-deck] { padding-top: var(--space-3); padding-bottom: var(--space-3); }
+.ring circle.empty { visibility: hidden; }
