@@ -288,3 +288,17 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .deck-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-height: var(--tap); text-align: left; }
 .list.inset > .row[data-deck] { padding-top: var(--space-3); padding-bottom: var(--space-3); }
 .ring circle.empty { visibility: hidden; }
+
+/* quiz home: wrong / starred quizzes as two tiles */
+.quiz-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-l);
+  background: var(--surface); color: var(--text); text-decoration: none; transition: transform var(--dur-press); }
+a.tile:active { transform: scale(.97); }
+.tile[aria-disabled="true"] { opacity: .5; }
+.tile-icon { display: grid; place-items: center; width: calc(40rem / 17); height: calc(40rem / 17); border-radius: var(--radius-m); background: var(--surface-2); margin-bottom: var(--space-2); }
+.tile-icon .icon { width: 60%; height: 60%; }
+.tile-icon.wrong { color: var(--wrong); }
+.tile-icon.wrong .icon { stroke-width: var(--grade-stroke); }
+.tile-icon.starred { color: var(--star); }
+.tile-name { font-weight: 700; }
+.tile .muted { font: var(--type-callout); }
