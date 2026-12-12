@@ -26,8 +26,12 @@ const wrongBadge = (c) => (c.status === 'wrong' ? '<span class="badge">틀림</s
 const POS_KO = { 'n.': '명사', 'v.': '동사', 'adj.': '형용사', 'adv.': '부사', 'phr. v.': '구동사', 'phr.': '구', 'prep.': '전치사',
   'conj.': '접속사', 'pron.': '대명사', 'int.': '감탄사', 'interj.': '감탄사', 'det.': '한정사', 'aux.': '조동사', idiom: '관용구' };
 const posKo = (pos) => pos.split(', ').map((l) => POS_KO[l.toLowerCase()] ?? l).join(', ');
-const sensesHtml = (c, cls) => `<span class="senses">${senses(c).map((x) =>
-  `<span class="sense ${cls}">${x.pos ? `<span class="sense-pos">${esc(posKo(x.pos))}</span>` : ''}<span>${esc(x.text)}</span></span>`).join('')}</span>`;
+// one line per meaning: [number when several] [part of speech chip] meaning. The chip never wraps away from its meaning.
+const sensesHtml = (c, cls) => {
+  const list = senses(c);
+  return `<span class="senses">${list.map((x, i) => `<span class="sense ${cls}">${list.length > 1 ? `<span class="sense-no">${i + 1}.</span>` : ''}${
+    x.pos ? `<span class="sense-pos">${esc(posKo(x.pos))}</span>` : ''}<span class="sense-text">${esc(x.text)}</span></span>`).join('')}</span>`;
+};
 const subLine = (inner) => (inner ? `<div class="word-sub">${inner}</div>` : '');
 const speakBtn = (ttsOk) => `<button type="button" class="icon-btn speak" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button>`;
 const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>${speakBtn(ttsOk)}</div>`;
@@ -46,10 +50,10 @@ export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   if (face === 'quiz-front') {
     // meaning-first hides the word and its speaker so the answer cannot be heard
     return `<article class="card quiz" tabindex="-1">${top}<button type="button" class="qa" data-act="reveal">
-      ${meaningFirst ? sensesHtml(c, 'word') : `<span class="word">${esc(c.front)}</span>`}<span class="sr-only">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</span></button></article>`;
+      ${meaningFirst ? sensesHtml(c, 'q-meaning') : `<span class="word">${esc(c.front)}</span>`}<span class="sr-only">탭해서 ${meaningFirst ? '단어' : '뜻'} 보기</span></button></article>`;
   }
   const word = `<h2 class="word">${esc(c.front)}</h2>${c.pron || ttsOk ? pronLine(c, ttsOk) : ''}`;
-  const meaning = sensesHtml(c, 'word');
+  const meaning = sensesHtml(c, 'q-meaning');
   const [q, a] = meaningFirst ? [meaning, word] : [word, meaning];
   const hint = detail ? `<span class="scroll-hint" aria-hidden="true">${icon('chevronDown')}</span>` : '';
   return `<article class="card quiz" tabindex="-1">${top}<div class="qa"><div class="qa-main"><div class="qa-part">${q}</div><div class="qa-part rv">${a}</div></div>${hint}</div>${detail}</article>`;
