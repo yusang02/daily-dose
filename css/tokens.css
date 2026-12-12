@@ -6,7 +6,7 @@
   --bg: #EEF5F9; --surface: #FFFFFF; --surface-2: #E1ECF2; --fill: #B4E1EB; --highlight: #F9E8A2;
   --text: #13263B; --text-2: #475B6E; --sep: #C9D8E2;
   --accent: #2D5B86;
-  --right: #24734A; --wrong: #B0450D; --on-status: #FFFFFF;
+  --right: #24734A; --wrong: #B0450D; --on-status: #FFFFFF; --on-highlight: #13263B;
   --star: #8A6100; --scrim: rgb(0 0 0 / .32);
 
   --font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
@@ -35,7 +35,7 @@
   --bg: #0D1620; --surface: #16212D; --surface-2: #212E3C; --fill: #2A4862; --highlight: #F9E8A2;
   --text: #EAF2F8; --text-2: #A7BACA; --sep: #2C3B4B;
   --accent: #95BDD7;
-  --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620;
+  --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620; --on-highlight: #13263B;
   --star: #F9E8A2; --scrim: rgb(0 0 0 / .56);
   color-scheme: dark;
 }
@@ -44,7 +44,7 @@
     --bg: #0D1620; --surface: #16212D; --surface-2: #212E3C; --fill: #2A4862; --highlight: #F9E8A2;
     --text: #EAF2F8; --text-2: #A7BACA; --sep: #2C3B4B;
     --accent: #95BDD7;
-    --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620;
+    --right: #7DD3A0; --wrong: #F2A064; --on-status: #0D1620; --on-highlight: #13263B;
     --star: #F9E8A2; --scrim: rgb(0 0 0 / .56);
     color-scheme: dark;
   }

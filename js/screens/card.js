@@ -10,7 +10,7 @@ const row = (label, body, cls = '') => `<div class="d-row${cls}"><dt>${label}</d
 export function detailHtml(c) {
   const rows = [
     (c.example || c.example_ko) && row('예문', `${c.example ? `<p class="ex" lang="en">${esc(c.example)}</p>` : ''}${c.example_ko ? `<p class="muted">${esc(c.example_ko)}</p>` : ''}`, ' example'),
-    c.forms?.length && row('변형', esc(c.forms.join(' · '))),
+    c.forms?.length && row('변형', esc(c.forms.join(', '))),
     c.nuance && row('뉘앙스', esc(c.nuance)),
     c.note && row('메모', esc(c.note)),
   ].filter(Boolean);

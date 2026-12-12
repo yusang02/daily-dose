@@ -14,7 +14,8 @@ export async function sha256Hex(text) {
 
 const baseName = (f) => f.replace(/\.csv$/i, '');
 const pct = (n, total) => (total ? (n / total) * 100 : 0);
-const sentence = (p, right = p.right) => `${p.total}개 · 맞힘 ${right} · 틀림 ${p.wrong}`;
+const sentence = (p) => `${p.total}개, 맞힘 ${p.right}, 틀림 ${p.wrong}`;
+const stats = (p, right) => `<span>${p.total}개</span><span class="stat"><span class="mark right">${icon('gradeO')}</span>${right}</span><span class="stat"><span class="mark wrong">${icon('gradeX')}</span>${p.wrong}</span>`;
 
 const deckRow = (d) => {
   const p = d.progress;
@@ -22,7 +23,7 @@ const deckRow = (d) => {
   <div class="row-head"><span class="row-name">${esc(d.name)}</span>
     <button class="icon-btn" data-act="menu" aria-label="${esc(d.name)} 메뉴" aria-haspopup="dialog">${icon('more')}</button></div>
   <div class="bar" role="img" aria-label="${sentence(p)}"><span class="bar-right" style="width:${pct(p.right, p.total)}%"></span><span class="bar-wrong" style="width:${pct(p.wrong, p.total)}%"></span></div>
-  <div class="caption" aria-hidden="true">${sentence(p, numHtml(shown.get(d.id) ?? p.right))}</div></div>`;
+  <div class="caption stats" aria-hidden="true">${stats(p, numHtml(shown.get(d.id) ?? p.right))}</div></div>`;
 };
 
 // last 맞힘 count shown per deck in this app run, so a change rolls from the old value

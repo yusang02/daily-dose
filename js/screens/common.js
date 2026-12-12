@@ -2,7 +2,7 @@ import { DAILY_N } from '../config.js';
 import { esc } from '../html.js';
 import { icon } from './icons.js';
 import { getSettings, listDecks, getCards, getOrCreateDose, getSession, startListSession, resetDeck } from '../store.js';
-import { isFinished, quizDone } from '../dose.js';
+import { isFinished, quizDone, quizSummary } from '../dose.js';
 
 export function stepperHtml(raw) {
   const { min, max } = DAILY_N;
@@ -100,6 +100,19 @@ function resume(mode, s) {
   return s.quiz?.index > 0 ? `${s.quiz.index}/${n}` : null;
 }
 
+// Quiz home looks like an answer sheet: one numbered cell per question, O / X once answered.
+function quizPanel(dose, label) {
+  const order = dose.quiz?.order ?? dose.cardIds, results = dose.quiz?.results ?? {}, at = dose.quiz?.index ?? 0;
+  const { right, wrong } = quizSummary(dose);
+  const cells = order.map((id, i) => {
+    const r = results[id];
+    return `<li class="${r ?? (i === at ? 'now' : '')}">${r ? icon(r === 'right' ? 'gradeO' : 'gradeX') : i + 1}</li>`;
+  }).join('');
+  return `<section class="panel quiz-panel"><div class="row-head"><h2 class="title">오늘의 퀴즈</h2><span class="quiz-n">${order.length}문제</span></div>
+    <ol class="answers" aria-label="${order.length}문제 중 ${right + wrong}문제 풀었어요, 맞힘 ${right}, 틀림 ${wrong}">${cells}</ol>
+    <a class="btn quiz-cta" href="#/quiz/run/dose">${label}</a></section>`;
+}
+
 // Same first screen for study and quiz: Dose, then the wrong / starred lists.
 export async function sessionHome(root, { mode }) {
   root.onclick = null;
@@ -121,12 +134,13 @@ export async function sessionHome(root, { mode }) {
       : done ? '결과 보기' : r ? '퀴즈 이어하기' : '퀴즈 시작';
     const n = dose.cardIds.length;
     const prog = mode === 'study' ? (r ? r.replace('/', ' / ') : `${n}개`) : (dose.quiz ? `${Math.min(dose.quiz.index, n)} / ${n}` : `${n}개`);
-    doseHtml = `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog)}</span></div>
+    doseHtml = mode === 'quiz' ? quizPanel(dose, label)
+      : `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog)}</span></div>
       <a class="btn primary" href="#/${mode}/run/dose">${label}</a></section>`;
   }
   const rows = LIST_ROWS.map(([kind, name], i) => {
     const n = counts[kind], r = resume(mode, lists[i]);
-    const text = `<span class="row-name">${name}</span><span class="muted">${n}개${r ? ` · 이어하기 ${r}` : ''}</span>${icon('chevronRight')}`;
+    const text = `<span class="row-name">${name}</span>${r ? `<span class="muted">이어하기 ${r}</span>` : ''}<span class="muted">${n}개</span>${icon('chevronRight')}`;
     return n > 0 || r ? `<a class="row link" data-kind="${kind}" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
   }).join('');
   root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}<div class="list">${rows}</div>`;

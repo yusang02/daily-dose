@@ -48,7 +48,7 @@ const splitList = (s) => s.split('|').map((x) => x.trim()).filter(Boolean);
 // One meaning takes every label; extra meanings stay unlabeled, extra labels are dropped.
 export function senses({ pos = '', back = '' }) {
   const texts = splitList(back), labels = splitList(pos);
-  if (texts.length === 1) return [{ pos: labels.join(' · '), text: texts[0] }];
+  if (texts.length === 1) return [{ pos: labels.join(', '), text: texts[0] }];
   return texts.map((text, i) => ({ pos: labels[i] ?? '', text }));
 }
 
