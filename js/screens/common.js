@@ -100,23 +100,31 @@ function resume(mode, s) {
   return s.quiz?.index > 0 ? `${s.quiz.index}/${n}` : null;
 }
 
-// Quiz home: centered badge so it reads differently from the study home.
-function quizPanel(dose, label) {
-  const n = (dose.quiz?.order ?? dose.cardIds).length, done = Math.min(dose.quiz?.index ?? 0, n);
-  const sub = done === 0 ? `${n}문제` : done < n ? `${n - done}문제 남았어요` : '다 풀었어요';
-  return `<section class="panel quiz-panel"><span class="quiz-badge">${icon('ask')}</span>
-    <h2 class="title">오늘의 퀴즈</h2><p class="muted">${sub}</p>
-    <a class="btn quiz-cta" href="#/quiz/run/dose">${label}</a></section>`;
+// Session home: centered badge panel. Quiz = yellow "?" badge and button, study = blue book badge and button.
+function homePanel(mode, dose, label) {
+  const quiz = mode === 'quiz';
+  let sub;
+  if (quiz) {
+    const n = (dose.quiz?.order ?? dose.cardIds).length, done = Math.min(dose.quiz?.index ?? 0, n);
+    sub = done === 0 ? `${n}문제` : done < n ? `${n - done}문제 남았어요` : '다 풀었어요';
+  } else {
+    const n = dose.cardIds.length;
+    sub = dose.studyDone ? '다 봤어요' : dose.studyIndex > 0 ? `${n - dose.studyIndex}개 남았어요` : `${n}개`;
+  }
+  return `<section class="panel home-panel ${mode}"><span class="home-badge">${icon(quiz ? 'ask' : 'study')}</span>
+    <h2 class="title">오늘의 ${LABEL[mode]}</h2><p class="muted">${sub}</p>
+    <a class="btn home-cta" href="#/${mode}/run/dose">${label}</a></section>`;
 }
 
-// Quiz home: the wrong / starred lists as two quiz tiles, so they read as quizzes rather than the study lists.
-const TILE = { wrong: ['틀린 카드 퀴즈', 'gradeX', 'wrong'], starred: ['별표 카드 퀴즈', 'star', 'starred'] };
-function quizTiles(counts, lists) {
+// The wrong / starred lists as two tiles under the panel.
+const TILE = { wrong: ['틀린 카드', 'gradeX'], starred: ['별표 카드', 'star'] };
+function tiles(mode, counts, lists) {
   return LIST_ROWS.map(([kind], i) => {
-    const [name, ic, cls] = TILE[kind], n = counts[kind], r = resume('quiz', lists[i]);
-    const inner = `<span class="tile-icon ${cls}">${icon(ic, { filled: kind === 'starred' })}</span><span class="tile-name">${name}</span>
-      <span class="muted">${r ? `이어하기 ${r}` : n ? `${n}문제` : '카드 없음'}</span>`;
-    return n > 0 || r ? `<a class="tile" data-kind="${kind}" href="#/quiz/run/${kind}">${inner}</a>` : `<div class="tile" aria-disabled="true">${inner}</div>`;
+    const [name, ic] = TILE[kind], n = counts[kind], r = resume(mode, lists[i]);
+    const unit = mode === 'quiz' ? '문제' : '개';
+    const inner = `<span class="tile-icon ${kind}">${icon(ic, { filled: kind === 'starred' })}</span><span class="tile-name">${name} ${mode === 'quiz' ? '퀴즈' : '복습'}</span>
+      <span class="muted">${r ? `이어하기 ${r}` : n ? `${n}${unit}` : '카드 없음'}</span>`;
+    return n > 0 || r ? `<a class="tile" data-kind="${kind}" href="#/${mode}/run/${kind}">${inner}</a>` : `<div class="tile" aria-disabled="true">${inner}</div>`;
   }).join('');
 }
 
@@ -139,18 +147,9 @@ export async function sessionHome(root, { mode }) {
     const r = resume(mode, dose);
     const label = mode === 'study' ? (r ? '학습 이어하기' : dose.studyDone ? '학습 다시 보기' : '학습 시작')
       : done ? '결과 보기' : r ? '퀴즈 이어하기' : '퀴즈 시작';
-    const n = dose.cardIds.length;
-    const prog = mode === 'study' ? (r ? r.replace('/', ' / ') : `${n}개`) : (dose.quiz ? `${Math.min(dose.quiz.index, n)} / ${n}` : `${n}개`);
-    doseHtml = mode === 'quiz' ? quizPanel(dose, label)
-      : `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog)}</span></div>
-      <a class="btn primary" href="#/${mode}/run/dose">${label}</a></section>`;
+    doseHtml = homePanel(mode, dose, label);
   }
-  const rows = mode === 'quiz' ? quizTiles(counts, lists) : LIST_ROWS.map(([kind, name], i) => {
-    const n = counts[kind], r = resume(mode, lists[i]);
-    const text = `<span class="row-name">${name}</span>${r ? `<span class="muted">이어하기 ${r}</span>` : ''}<span class="muted">${n}개</span>${icon('chevronRight')}`;
-    return n > 0 || r ? `<a class="row link" data-kind="${kind}" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
-  }).join('');
-  root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}${mode === 'quiz' ? `<div class="quiz-tiles">${rows}</div>` : `<div class="list">${rows}</div>`}`;
+  root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}<div class="tiles">${tiles(mode, counts, lists)}</div>`;
   root.onclick = async (e) => {
     const link = e.target.closest('a[data-kind]');
     if (link) { // pressing a list row takes the snapshot now (spec 5.4)

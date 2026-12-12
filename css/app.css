@@ -262,13 +262,16 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .stat .mark .icon { width: 1.2em; height: 1.2em; stroke-width: var(--grade-stroke); }
 .result .gap { display: inline-block; width: var(--space-5); }
 
-/* quiz home: centered badge, yellow start button */
-.quiz-panel { align-items: center; text-align: center; padding-top: var(--space-5); }
-.quiz-panel .muted { margin-bottom: var(--space-2); }
-.quiz-badge { display: grid; place-items: center; width: calc(64rem / 17); height: calc(64rem / 17); border-radius: var(--radius-l);
+/* session home: centered badge panel; quiz yellow, study blue */
+.home-panel { align-items: center; text-align: center; padding-top: var(--space-5); }
+.home-panel .muted { margin-bottom: var(--space-2); }
+.home-badge { display: grid; place-items: center; width: calc(64rem / 17); height: calc(64rem / 17); border-radius: var(--radius-l);
   background: var(--highlight); color: var(--on-highlight); margin-bottom: var(--space-1); }
-.quiz-badge .icon { width: 62%; height: 62%; stroke-width: var(--grade-stroke); }
-.btn.quiz-cta { background: var(--highlight); color: var(--on-highlight); font-weight: 700; }
+.home-badge .icon { width: 62%; height: 62%; stroke-width: var(--grade-stroke); }
+.home-panel.study .home-badge { background: var(--fill); color: var(--text); }
+.home-panel.study .home-badge .icon { width: 56%; height: 56%; stroke-width: 2.25; }
+.btn.home-cta { background: var(--highlight); color: var(--on-highlight); font-weight: 700; }
+.study .btn.home-cta { background: var(--fill); color: var(--text); }
 
 /* deck tab: current deck as a progress ring, the rest behind "다른 덱" */
 .deck-hero { align-items: center; text-align: center; padding-top: var(--space-2); }
@@ -292,8 +295,8 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .list.inset > .row[data-deck] { padding-top: var(--space-3); padding-bottom: var(--space-3); }
 .ring circle.empty { visibility: hidden; }
 
-/* quiz home: wrong / starred quizzes as two tiles */
-.quiz-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+/* session home: wrong / starred as two tiles */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .tile { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-l);
   background: var(--surface); color: var(--text); text-decoration: none; transition: transform var(--dur-press); }
 a.tile:active { transform: scale(.97); }
