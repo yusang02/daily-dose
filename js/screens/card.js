@@ -25,15 +25,16 @@ const wrongBadge = (c) => (c.status === 'wrong' ? '<span class="badge">틀림</s
 const sensesHtml = (c, cls) => `<span class="senses">${senses(c).map((x) =>
   `<span class="sense ${cls}">${x.pos ? `<span class="sense-pos">(${esc(x.pos)})</span> ` : ''}${esc(x.text)}</span>`).join('')}</span>`;
 const subLine = (inner) => (inner ? `<div class="word-sub">${inner}</div>` : '');
-const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>
-  <button type="button" class="icon-btn" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button></div>`;
+const speakBtn = (ttsOk) => `<button type="button" class="icon-btn speak" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button>`;
+const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>${speakBtn(ttsOk)}</div>`;
 
 // face: 'study' | 'quiz-front' | 'quiz-revealed'; direction: 'front' (word first) | 'back' (meaning first)
 export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   const detail = detailHtml(c);
   if (face === 'study') {
-    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${subLine(wrongBadge(c))}</div>${starHtml(c)}</div>
-      ${pronLine(c, ttsOk)}${sensesHtml(c, 'meaning')}<hr>${detail}</article>`;
+    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${c.pron ? `<span class="pron muted">${esc(c.pron)}</span>` : ''}${subLine(wrongBadge(c))}</div>
+      <div class="card-acts">${speakBtn(ttsOk)}${starHtml(c)}</div></div>
+      ${sensesHtml(c, 'meaning')}<hr>${detail}</article>`;
   }
   // quiz: only the prompt, centered; the answer appears under it; details sit below the first screen and are reached by scrolling
   const meaningFirst = direction === 'back';

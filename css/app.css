@@ -131,10 +131,16 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .card { height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: var(--surface);
   border-radius: var(--radius-l); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.word-block { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.word-block { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.card-head { margin-bottom: var(--space-2); }
 .word-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .word { font: var(--type-word); margin: 0; overflow-wrap: anywhere; }
 .star { flex: none; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; color: var(--text-2); }
+/* study: speaker sits left of the star, top right of the card */
+.card-acts { flex: none; display: flex; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+.card-acts .star { margin: 0; }
+.speak { color: var(--accent); }
+.speak:disabled { color: var(--text-2); opacity: .4; }
 .star[aria-pressed="true"] { color: var(--star); }
 .pron-line { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
 .pron-line .icon-btn { margin-right: calc(var(--space-2) * -1); color: var(--accent); }
