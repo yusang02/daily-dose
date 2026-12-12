@@ -147,8 +147,11 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .pron-line .icon-btn:disabled { color: var(--text-2); opacity: .4; }
 .meaning { font: var(--type-meaning); margin: 0; }
 .senses { display: flex; flex-direction: column; gap: var(--space-1); }
-.sense { display: block; }
-.sense-pos { font: var(--type-callout); color: var(--text-2); }
+.sense { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.qa .sense { justify-content: center; }
+/* part of speech in Korean, as a small chip before the meaning */
+.sense-pos { flex: none; font: 600 0.75em/1.4 var(--font); color: var(--accent); background: var(--surface-2);
+  border-radius: var(--radius-s); padding: 0 var(--space-2); transform: translateY(-0.1em); }
 .card hr { flex: none; border: 0; border-top: var(--hairline) solid var(--sep); margin: var(--space-3) 0 var(--space-1); width: 100%; }
 /* rows stacked (label above content) with a divider between them, so blocks never run together */
 .detail { margin: 0; display: flex; flex-direction: column; }
