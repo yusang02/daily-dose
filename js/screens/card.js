@@ -59,6 +59,16 @@ export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   return `<article class="card quiz" tabindex="-1">${top}<div class="qa"><div class="qa-main"><div class="qa-part">${q}</div><div class="qa-part rv">${a}</div></div>${hint}</div>${detail}</article>`;
 }
 
+// A word that wraps onto a second line gets a slightly smaller size. Re-checked once the web font has loaded.
+export function fitWords(scope) {
+  const fit = () => scope.querySelectorAll('.word').forEach((el) => {
+    el.classList.remove('long');
+    if (el.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight) * 1.5) el.classList.add('long');
+  });
+  fit();
+  document.fonts?.ready.then(fit);
+}
+
 const ms = (name) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) * 1000;
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

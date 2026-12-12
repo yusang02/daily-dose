@@ -137,7 +137,9 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .word { font: var(--type-word); margin: 0; overflow-wrap: anywhere; }
 .star { flex: none; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; color: var(--text-2); }
 /* study: speaker sits left of the star, top right of the card */
-.card-acts { flex: none; display: flex; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+.card-acts { flex: none; display: flex; margin: calc(var(--space-2) * -1) calc(var(--space-4) * -1) 0 0; }
+.card-head .word { font-size: var(--word-study); }
+.word.long, .card-head .word.long { font-size: var(--word-long); }
 .card-acts .star { margin: 0; }
 .speak { color: var(--accent); }
 .speak:disabled { color: var(--text-2); opacity: .4; }
@@ -164,7 +166,8 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .d-row:first-child { padding-top: var(--space-2); }
 .d-row + .d-row { border-top: var(--hairline) solid var(--sep); }
 .d-row dt { font: var(--type-caption); color: var(--text-2); }
-.d-row dd { margin: 0; font: var(--type-callout); overflow-wrap: anywhere; }
+.d-row dd { margin: 0; font: var(--type-example); overflow-wrap: anywhere; }
+.d-row dd .muted { font: var(--type-callout); }
 .d-row p { margin: 0; }
 .d-row .ex { font: var(--type-example); }
 .example dd { display: flex; flex-direction: column; gap: var(--space-1); }

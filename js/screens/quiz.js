@@ -1,5 +1,5 @@
 import { sessionHome, loadRun, showToast } from './common.js';
-import { cardHtml, enterCard, reveal, setStar, gradeFx, numHtml, rollTo, scoreFx } from './card.js';
+import { cardHtml, enterCard, fitWords, reveal, setStar, gradeFx, numHtml, rollTo, scoreFx } from './card.js';
 import { icon } from './icons.js';
 import { speak, ttsReady } from '../tts.js';
 import { route } from '../router.js';
@@ -41,6 +41,7 @@ export async function render(root, params) {
       <div class="pager"><span class="count" aria-live="polite">${numHtml(index + 1)} / ${order.length}</span></div>
       <div class="grade-bar"><button class="grade wrong" data-act="wrong" aria-label="틀렸다">${icon('gradeX')}</button><button class="grade right" data-act="right" aria-label="맞았다">${icon('gradeO')}</button></div></div>`;
     }
+    fitWords(stage());
     if (animate) { enterCard(stage().firstElementChild, 1); stage().firstElementChild.focus({ preventScroll: true }); }
     if (direction === 'front') auto(); // meaning-first: stay silent until revealed
   }
@@ -69,6 +70,7 @@ export async function render(root, params) {
       if (revealed) return;
       revealed = true;
       stage().innerHTML = cardHtml(card, { face: 'quiz-revealed', direction, ttsOk });
+      fitWords(stage());
       stage().firstElementChild.focus({ preventScroll: true });
       reveal(stage().querySelectorAll('.rv'), e?.detail ? { x: e.clientX, y: e.clientY } : null); // detail 0 = keyboard
       if (direction === 'back') auto();
