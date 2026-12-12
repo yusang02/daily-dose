@@ -245,13 +245,10 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .stat .mark .icon { width: 1.2em; height: 1.2em; stroke-width: var(--grade-stroke); }
 .result .gap { display: inline-block; width: var(--space-5); }
 
-/* quiz home: answer sheet */
-.quiz-n { font: var(--type-title); color: var(--accent); }
-.answers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(34rem / 17), 1fr)); gap: var(--space-2); }
-.answers li { aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--text-2);
-  font: var(--type-caption); font-variant-numeric: tabular-nums; }
-.answers li.now { box-shadow: inset 0 0 0 var(--border-strong) var(--accent); color: var(--accent); font-weight: 700; }
-.answers li .icon { width: 70%; height: 70%; stroke-width: var(--grade-stroke); }
-.answers li.right { color: var(--right); }
-.answers li.wrong { color: var(--wrong); }
+/* quiz home: centered badge, yellow start button */
+.quiz-panel { align-items: center; text-align: center; padding-top: var(--space-5); }
+.quiz-panel .muted { margin-bottom: var(--space-2); }
+.quiz-badge { display: grid; place-items: center; width: calc(64rem / 17); height: calc(64rem / 17); border-radius: var(--radius-l);
+  background: var(--highlight); color: var(--on-highlight); margin-bottom: var(--space-1); }
+.quiz-badge .icon { width: 62%; height: 62%; stroke-width: var(--grade-stroke); }
 .btn.quiz-cta { background: var(--highlight); color: var(--on-highlight); font-weight: 700; }

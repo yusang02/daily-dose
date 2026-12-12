@@ -2,7 +2,7 @@ import { DAILY_N } from '../config.js';
 import { esc } from '../html.js';
 import { icon } from './icons.js';
 import { getSettings, listDecks, getCards, getOrCreateDose, getSession, startListSession, resetDeck } from '../store.js';
-import { isFinished, quizDone, quizSummary } from '../dose.js';
+import { isFinished, quizDone } from '../dose.js';
 
 export function stepperHtml(raw) {
   const { min, max } = DAILY_N;
@@ -100,16 +100,12 @@ function resume(mode, s) {
   return s.quiz?.index > 0 ? `${s.quiz.index}/${n}` : null;
 }
 
-// Quiz home looks like an answer sheet: one numbered cell per question, O / X once answered.
+// Quiz home: centered badge so it reads differently from the study home.
 function quizPanel(dose, label) {
-  const order = dose.quiz?.order ?? dose.cardIds, results = dose.quiz?.results ?? {}, at = dose.quiz?.index ?? 0;
-  const { right, wrong } = quizSummary(dose);
-  const cells = order.map((id, i) => {
-    const r = results[id];
-    return `<li class="${r ?? (i === at ? 'now' : '')}">${r ? icon(r === 'right' ? 'gradeO' : 'gradeX') : i + 1}</li>`;
-  }).join('');
-  return `<section class="panel quiz-panel"><div class="row-head"><h2 class="title">오늘의 퀴즈</h2><span class="quiz-n">${order.length}문제</span></div>
-    <ol class="answers" aria-label="${order.length}문제 중 ${right + wrong}문제 풀었어요, 맞힘 ${right}, 틀림 ${wrong}">${cells}</ol>
+  const n = (dose.quiz?.order ?? dose.cardIds).length, done = Math.min(dose.quiz?.index ?? 0, n);
+  const sub = done === 0 ? `${n}문제` : done < n ? `${n - done}문제 남았어요` : '다 풀었어요';
+  return `<section class="panel quiz-panel"><span class="quiz-badge">${icon('ask')}</span>
+    <h2 class="title">오늘의 퀴즈</h2><p class="muted">${sub}</p>
     <a class="btn quiz-cta" href="#/quiz/run/dose">${label}</a></section>`;
 }
 
