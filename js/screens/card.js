@@ -10,7 +10,7 @@ const row = (label, body, cls = '') => `<div class="d-row${cls}"><dt>${label}</d
 export function detailHtml(c) {
   const rows = [
     (c.example || c.example_ko) && row('예문', `${c.example ? `<p class="ex" lang="en">${esc(c.example)}</p>` : ''}${c.example_ko ? `<p class="muted">${esc(c.example_ko)}</p>` : ''}`, ' example'),
-    c.forms?.length && row('변형', esc(c.forms.join(' · '))),
+    c.forms?.length && row('변형', esc(c.forms.join(', '))),
     c.nuance && row('뉘앙스', esc(c.nuance)),
     c.note && row('메모', esc(c.note)),
   ].filter(Boolean);
@@ -22,18 +22,23 @@ export function setStar(btn, on) { btn.setAttribute('aria-pressed', on); btn.inn
 
 const wrongBadge = (c) => (c.status === 'wrong' ? '<span class="badge">틀림</span>' : '');
 // one line per meaning, each led by its part of speech: "(n.) 경영진, 임원"
+// CSV keeps English labels (n., v., ...); shown in Korean. Unknown labels pass through as written.
+const POS_KO = { 'n.': '명사', 'v.': '동사', 'adj.': '형용사', 'adv.': '부사', 'phr. v.': '구동사', 'phr.': '구', 'prep.': '전치사',
+  'conj.': '접속사', 'pron.': '대명사', 'int.': '감탄사', 'interj.': '감탄사', 'det.': '한정사', 'aux.': '조동사', idiom: '관용구' };
+const posKo = (pos) => pos.split(', ').map((l) => POS_KO[l.toLowerCase()] ?? l).join(', ');
 const sensesHtml = (c, cls) => `<span class="senses">${senses(c).map((x) =>
-  `<span class="sense ${cls}">${x.pos ? `<span class="sense-pos">(${esc(x.pos)})</span> ` : ''}${esc(x.text)}</span>`).join('')}</span>`;
+  `<span class="sense ${cls}">${x.pos ? `<span class="sense-pos">${esc(posKo(x.pos))}</span>` : ''}<span>${esc(x.text)}</span></span>`).join('')}</span>`;
 const subLine = (inner) => (inner ? `<div class="word-sub">${inner}</div>` : '');
-const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>
-  <button type="button" class="icon-btn" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button></div>`;
+const speakBtn = (ttsOk) => `<button type="button" class="icon-btn speak" data-act="speak" aria-label="발음 듣기"${ttsOk ? '' : ' disabled'}>${icon('speaker')}</button>`;
+const pronLine = (c, ttsOk) => `<div class="pron-line"><span class="pron muted">${esc(c.pron)}</span>${speakBtn(ttsOk)}</div>`;
 
 // face: 'study' | 'quiz-front' | 'quiz-revealed'; direction: 'front' (word first) | 'back' (meaning first)
 export function cardHtml(c, { face, direction = 'front', ttsOk = false }) {
   const detail = detailHtml(c);
   if (face === 'study') {
-    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${subLine(wrongBadge(c))}</div>${starHtml(c)}</div>
-      ${pronLine(c, ttsOk)}${sensesHtml(c, 'meaning')}<hr>${detail}</article>`;
+    return `<article class="card" tabindex="-1"><div class="card-head"><div class="word-block"><h2 class="word">${esc(c.front)}</h2>${c.pron ? `<span class="pron muted">${esc(c.pron)}</span>` : ''}${subLine(wrongBadge(c))}</div>
+      <div class="card-acts">${speakBtn(ttsOk)}${starHtml(c)}</div></div>
+      ${sensesHtml(c, 'meaning')}<hr>${detail}</article>`;
   }
   // quiz: only the prompt, centered; the answer appears under it; details sit below the first screen and are reached by scrolling
   const meaningFirst = direction === 'back';

@@ -10,14 +10,14 @@
 
 - 스타일: **Minimalism** (ui-ux-pro-max `--design-system`, variance 2 / motion 3 / density 3 결과). 여백 넉넉히, 장식 없음, 그림자 대신 면 색 차이로 위계
 - 색: **Productivity Tool 팔레트(teal)**를 바탕으로, 흰 배경 위 글자 명암비 4.5:1을 넘도록 한 단계 진하게 조정
-- 글꼴: **시스템 글꼴** (iOS의 SF Pro + Apple SD Gothic Neo). 오프라인·용량 0·한글 품질 때문
+- 글꼴: **Pretendard** (가변 글꼴 woff2 하나, 약 2MB, `fonts/`에 직접 두고 service worker가 미리 캐시해 오프라인에서도 씀. SIL OFL 1.1). 없으면 시스템 글꼴(SF Pro + Apple SD Gothic Neo)로 대체
 
 ### 검색 결과에서 채택하지 않은 것과 이유
 
 | 추천 | 채택 안 함 이유 |
 |---|---|
 | Language Learning App → Claymorphism, Vibrant & Block-based, 국기 색 | 아이 대상·게임형 톤. "차분하고 꾸준히" 콘셉트와 반대 |
-| 글꼴 Baloo 2 + Comic Neue | 아이용 글꼴. 외부 웹폰트는 오프라인·용량 조건에도 맞지 않음 |
+| 글꼴 Baloo 2 + Comic Neue | 아이용 글꼴. 글꼴은 Pretendard 하나만 자체 호스팅(외부 CDN 금지, 오프라인 유지) |
 | "Dark mode 피하기" | 사용자가 다크 모드를 요구함 |
 | GSAP 모션 코드 | 외부 라이브러리 금지. 모션은 CSS transition + pointer events (apple-design skill이 정함) |
 | Landing page 패턴(Hero, Social proof) | 앱 화면이라 해당 없음 |
@@ -45,6 +45,7 @@
 | `--right` | `#24734A` | `#7DD3A0` | 맞았다, 맞힘 진행 구간 |
 | `--wrong` | `#B0450D` | `#F2A064` | 틀렸다, 틀림 배지, 틀림 진행 구간, 위험 확인 버튼 |
 | `--on-status` | `#FFFFFF` | `#0D1620` | right / wrong 위 글자 |
+| `--on-highlight` | `#13263B` | `#13263B` | highlight 위 글자 (퀴즈 시작 버튼). 대비 약 13:1 |
 | `--star` | `#8A6100` (연노랑을 어둡게) | `#F9E8A2` (연노랑) | 별표 켜짐 |
 | `--scrim` | `rgb(0 0 0 / .32)` | `rgb(0 0 0 / .56)` | 시트 뒤 배경 |
 
@@ -77,7 +78,7 @@
 ## 3. 글꼴
 
 ```css
---font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+--font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
 ```
 
 | 토큰 | 크기 / 줄 높이 / 굵기 | 용도 |
@@ -171,8 +172,8 @@
 ┌───────────────────────────────┐  --surface, --radius-l, padding --space-5
 │ executive               ☆     │  --type-word (40px) / 별 (44px 영역)
 │ /ɪɡˈzekjətɪv/           🔈    │  발음은 단어 바로 아래: --type-body --text-2 / 스피커
-│ (n.) 경영진, 임원               │  뜻 줄 --type-meaning (24px), 품사마다 한 줄, 줄 사이 --space-1
-│ (adj.) 경영의, 운영의           │  품사 라벨 "(n.)" --type-callout --text-2 (spec 4.1 짝짓기, senses())
+│ [명사] 경영진, 임원             │  뜻 줄 --type-meaning (24px), 품사마다 한 줄, 줄 사이 --space-1
+│ [형용사] 경영의, 운영의         │  품사 칩 "명사" 뜻 글자의 0.75em, 600, --accent on --surface-2 (spec 4.1 짝짓기, senses())
 │ ───────────────────────────── │  --sep. 상세가 없어도 항상 그린다 (뜻만 있는 카드가 깨져 보이지 않게)
 │ 예문                           │  ┐ 칸마다 작은 제목(--type-caption --text-2) 위,
 │ Children are often more …     │  │ 내용 아래. 예문은 --type-example (19px)
@@ -184,7 +185,7 @@
         ‹    3 / 10    ›
 ```
 
-- 품사는 단어 옆 배지가 아니라 뜻 줄 앞 라벨이다. `pos`가 비면 라벨 없는 뜻 줄만
+- 품사는 뜻 줄 앞 칩이다. CSV의 영어 약어(n., v., adj., adv., phr. v. ...)를 한국어(명사, 동사, 형용사, 부사, 구동사 ...)로 바꿔 보여주고, 모르는 약어는 그대로. `pos`가 비면 칩 없는 뜻 줄만
 - 카드는 헤더와 하단 탭 사이를 채우는 고정 높이. 내용이 넘치면 **카드 안에서만 세로 스크롤** (`overflow-y: auto`, `overscroll-behavior: contain`). 화면 전체는 스크롤하지 않는다
 - **좌우 스와이프 = 이전/다음 카드.** 가로 이동이 세로 이동보다 클 때만 스와이프로 판단해서 세로 스크롤과 겹치지 않게 한다 (`touch-action: pan-y`). 카드 아래 ‹ › 버튼도 같은 일을 한다
 - 상세 블록 순서: 예문 + 번역 → 변형(`forms`, `·`로 이어서) → 뉘앙스 → 메모. 값이 빈 칸은 통째로 숨긴다. 학습 카드의 구분선(뜻 아래)은 상세가 모두 비어도 그린다
@@ -222,6 +223,8 @@
 
 - 화면 아래, 탭 바 위에 고정. 두 버튼 같은 너비, 높이 52px, 간격 `--space-3`
 - 글자 대신 큰 O / X 아이콘 (`gradeO` / `gradeX`, `--grade-icon` 30px, 선 `--grade-stroke`, 둥근 끝). 버튼 이름은 `aria-label` "틀렸다" / "맞았다"(아이콘은 `aria-hidden`)라 VoiceOver와 결과 문구는 그대로
+- 퀴즈 홈은 가운데 정렬: `--highlight` 바탕 물음표 배지(앱 전용 `ask` 아이콘), 제목, 남은 문제 수, `--highlight` 시작 버튼. 학습 홈(왼쪽 정렬, `--fill` 버튼)과 구분된다
+- 덱 통계와 결과 줄은 `·` 대신 간격과 O / X 아이콘으로 나눈다
 - 틀렸다(X): `--surface` 바탕 + `--wrong` X·테두리 2px. 맞았다(O): `--right` 바탕 + `--on-status` O. 모양(O / X)이 달라 색만으로 구분하지 않는다
 - 결과 화면 줄: `O 7 · X 3` (작은 O / X는 `--right` / `--wrong`, 화면 읽기는 "맞았다 7 · 틀렸다 3")
 - 엄지 위치를 고려해 **맞았다(O)를 오른쪽**에 둔다
@@ -360,6 +363,19 @@
 - 숫자 굴리기: `tabular-nums`. 화면 읽기 프로그램에는 최종 숫자만 (움직이는 숫자는 `aria-hidden`)
 - 덱 목록 학습률은 같은 실행 중 값이 바뀌었을 때만 굴린다 (처음 볼 때는 그대로)
 - `reduced-motion`: 숫자는 바로 바뀜, 버튼 팝·흔들기·점 퍼짐 없음 (대신 버튼의 O / X가 한 번 흐려졌다 돌아온다), 답 보기는 페이드, 결과 막대는 바로 채움
+
+**정한 값 (page transitions)**
+
+| 토큰 | 값 | 쓰임 |
+|---|---|---|
+| `--dur-nav-fade` | .18s | 탭 전환: 본문만 교차 페이드 (`--ease-settle`) |
+| `--dur-nav-push` | .34s | 푸시(홈 → 실행, 탭 → 설정): 새 화면이 오른쪽에서 밀려 들어오고 이전 화면은 `--nav-shift` 왼쪽으로 물러남. 뒤로 가기는 반대 |
+| `--nav-shift` | 30% | 푸시 때 이전 화면이 물러나는 거리 (iOS 느낌) |
+
+- 깊이: 탭 루트 0, `/…/run/…`와 `/settings` 1 (`config.js`의 `NAV_DEEP`). 깊이가 같으면 페이드, 커지면 푸시, 작아지면 뒤로
+- `document.startViewTransition`이 있으면 `#view`만 `view-transition-name: view`로 움직이고, 머리말과 탭 바는 root에 남아 그대로 있다. 없으면(iOS 16.4–17) 새로 그려진 `#view`에 키프레임을 준다. 어느 쪽도 화면을 보여주는 일을 애니메이션이 기다리지 않는다
+- 빠른 두 번째 이동은 첫 이동을 건너뛴다 (`seq` 가드, 두 화면이 겹치지 않음)
+- `reduced-motion`: 슬라이드 없이 120ms 페이드
 
 ## 8. 접근성 체크리스트 (구현·리뷰 공통)
 

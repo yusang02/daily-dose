@@ -12,7 +12,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 #header { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: var(--header-h);
   padding: env(safe-area-inset-top) calc(var(--space-4) + env(safe-area-inset-right)) 0 calc(var(--space-4) + env(safe-area-inset-left)); }
-#view { flex: 1; overflow-y: auto; overscroll-behavior: contain;
+#view { view-transition-name: view; background: var(--bg); flex: 1; overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-left)); }
 #tabbar { flex: none; display: flex; background: var(--surface); border-top: var(--hairline) solid var(--sep);
   min-height: var(--tabbar-h); padding: var(--space-2) 0 env(safe-area-inset-bottom); }
@@ -131,18 +131,27 @@ a.btn { text-decoration: none; gap: var(--space-1); }
 .card { height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: var(--surface);
   border-radius: var(--radius-l); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); }
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.word-block { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.word-block { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.card-head { margin-bottom: var(--space-2); }
 .word-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .word { font: var(--type-word); margin: 0; overflow-wrap: anywhere; }
 .star { flex: none; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; color: var(--text-2); }
+/* study: speaker sits left of the star, top right of the card */
+.card-acts { flex: none; display: flex; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0 0; }
+.card-acts .star { margin: 0; }
+.speak { color: var(--accent); }
+.speak:disabled { color: var(--text-2); opacity: .4; }
 .star[aria-pressed="true"] { color: var(--star); }
 .pron-line { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap); }
 .pron-line .icon-btn { margin-right: calc(var(--space-2) * -1); color: var(--accent); }
 .pron-line .icon-btn:disabled { color: var(--text-2); opacity: .4; }
 .meaning { font: var(--type-meaning); margin: 0; }
 .senses { display: flex; flex-direction: column; gap: var(--space-1); }
-.sense { display: block; }
-.sense-pos { font: var(--type-callout); color: var(--text-2); }
+.sense { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; }
+.qa .sense { justify-content: center; }
+/* part of speech in Korean, as a small chip before the meaning */
+.sense-pos { flex: none; font: 600 0.75em/1.4 var(--font); color: var(--accent); background: var(--surface-2);
+  border-radius: var(--radius-s); padding: 0 var(--space-2); transform: translateY(-0.1em); }
 .card hr { flex: none; border: 0; border-top: var(--hairline) solid var(--sep); margin: var(--space-3) 0 var(--space-1); width: 100%; }
 /* rows stacked (label above content) with a divider between them, so blocks never run together */
 .detail { margin: 0; display: flex; flex-direction: column; }
@@ -216,3 +225,39 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .seg button[aria-pressed="true"] { background: var(--fill); color: var(--text); font-weight: 600; }
 .list .row .btn { min-height: var(--tap); }
 .list .row .stepper { margin-top: var(--space-2); }
+
+/* page transitions: only #view animates; header and tab bar sit in the root snapshot, drawn already updated */
+@keyframes nav-fade-in { from { opacity: 0; } }
+@keyframes nav-fade-out { to { opacity: 0; } }
+@keyframes nav-push-in { from { transform: translateX(100%); } }
+@keyframes nav-push-out { to { transform: translateX(calc(-1 * var(--nav-shift))); opacity: .6; } }
+@keyframes nav-back-in { from { transform: translateX(calc(-1 * var(--nav-shift))); opacity: .6; } }
+@keyframes nav-back-out { to { transform: translateX(100%); } }
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+::view-transition-group(view) { animation: none; }
+::view-transition-old(view), ::view-transition-new(view) { animation-duration: var(--dur-nav-fade); animation-timing-function: var(--ease-settle); animation-fill-mode: both; }
+::view-transition-old(view) { animation-name: nav-fade-out; }
+::view-transition-new(view) { animation-name: nav-fade-in; }
+[data-nav="push"]::view-transition-old(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-push-out; }
+[data-nav="push"]::view-transition-new(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-push-in; z-index: 1; }
+[data-nav="back"]::view-transition-old(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-back-out; z-index: 1; }
+[data-nav="back"]::view-transition-new(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-back-in; }
+/* fallback without View Transitions: animate the incoming #view content only */
+#view[data-nav="fade"] { animation: nav-fade-in var(--dur-nav-fade) var(--ease-settle); }
+#view[data-nav="push"] { animation: nav-push-in var(--dur-nav-push) var(--ease-settle); }
+#view[data-nav="back"] { animation: nav-back-in var(--dur-nav-push) var(--ease-settle); }
+
+/* deck stats and result line: O / X icons with space between, no separator dots */
+.stats { display: flex; align-items: center; gap: var(--space-3); }
+.stat { display: inline-flex; align-items: center; gap: var(--space-1); }
+.stat .mark .icon { width: 1.2em; height: 1.2em; stroke-width: var(--grade-stroke); }
+.result .gap { display: inline-block; width: var(--space-5); }
+
+/* quiz home: centered badge, yellow start button */
+.quiz-panel { align-items: center; text-align: center; padding-top: var(--space-5); }
+.quiz-panel .muted { margin-bottom: var(--space-2); }
+.quiz-badge { display: grid; place-items: center; width: calc(64rem / 17); height: calc(64rem / 17); border-radius: var(--radius-l);
+  background: var(--highlight); color: var(--on-highlight); margin-bottom: var(--space-1); }
+.quiz-badge .icon { width: 62%; height: 62%; stroke-width: var(--grade-stroke); }
+.btn.quiz-cta { background: var(--highlight); color: var(--on-highlight); font-weight: 700; }

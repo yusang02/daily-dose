@@ -17,7 +17,9 @@ export const ICON = {
   plus: '<path d="M5 12h14" /> <path d="M12 5v14" />', // plus
   // drawn for this app (not Lucide): soft, round O and X for the quiz grade buttons; stroke width comes from --grade-stroke
   gradeO: '<circle cx="12" cy="12" r="7.25" />',
-  gradeX: '<path d="M7.25 7.25 16.75 16.75" /> <path d="M16.75 7.25 7.25 16.75" />',
+  gradeX: '<path d="M6.5 6.5 17.5 17.5" /> <path d="M17.5 6.5 6.5 17.5" />',
+  // drawn for this app: round, thick question mark for the quiz home badge
+  ask: '<path d="M8.75 9.25a3.25 3.25 0 1 1 4.6 2.95c-.8.37-1.35 1.1-1.35 1.95v.35" /> <path d="M12 18.25h.01" />',
 };
 
 // Decorative by default: the button that holds the icon carries the accessible name.

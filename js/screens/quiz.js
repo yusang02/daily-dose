@@ -53,7 +53,7 @@ export async function render(root, params) {
     const pct = (n) => (total ? (n / total) * 100 : 0);
     mounted = false;
     root.innerHTML = `<div class="run"><div class="result"><div class="score">${all ? '<div class="burst" aria-hidden="true">' + '<i></i>'.repeat(8) + '</div>' : ''}
-      <h2 class="title" tabindex="-1"><span class="mark right">${icon('gradeO')}</span><span class="sr-only">맞았다</span> ${numHtml(0)} · <span class="mark wrong">${icon('gradeX')}</span><span class="sr-only">틀렸다</span> ${numHtml(0)}</h2>
+      <h2 class="title" tabindex="-1"><span class="mark right">${icon('gradeO')}</span><span class="sr-only">맞았다</span> ${numHtml(0)}<span class="gap"></span><span class="mark wrong">${icon('gradeX')}</span><span class="sr-only">틀렸다</span> ${numHtml(0)}</h2>
       <span class="bar" aria-hidden="true"><span class="bar-fill"><span class="bar-right" style="width:${pct(right)}%"></span><span class="bar-wrong" style="width:${pct(wrong)}%"></span></span></span>
       ${all ? '<p class="muted">모두 맞았어요</p>' : ''}</div>
       <p class="muted" role="status" id="msg"></p>
