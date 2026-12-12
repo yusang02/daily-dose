@@ -10,7 +10,7 @@ const walk = (d) => readdirSync(root + d).flatMap((n) => statSync(`${root}${d}/$
 
 test('ASSETS lists every app shell file and nothing else', () => {
   const listed = [...sw.match(/const ASSETS = \[([\s\S]*?)\];/)[1].matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).sort();
-  const actual = ['index.html', 'manifest.webmanifest', ...['css', 'js', 'icons'].flatMap(walk)].sort();
+  const actual = ['index.html', 'manifest.webmanifest', ...['css', 'js', 'icons'].flatMap(walk), ...walk('fonts').filter((f) => f.endsWith('.woff2'))].sort();
   assert.deepEqual(listed, actual);
 });
 

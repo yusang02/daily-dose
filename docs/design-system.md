@@ -10,14 +10,14 @@
 
 - 스타일: **Minimalism** (ui-ux-pro-max `--design-system`, variance 2 / motion 3 / density 3 결과). 여백 넉넉히, 장식 없음, 그림자 대신 면 색 차이로 위계
 - 색: **Productivity Tool 팔레트(teal)**를 바탕으로, 흰 배경 위 글자 명암비 4.5:1을 넘도록 한 단계 진하게 조정
-- 글꼴: **시스템 글꼴** (iOS의 SF Pro + Apple SD Gothic Neo). 오프라인·용량 0·한글 품질 때문
+- 글꼴: **Pretendard** (가변 글꼴 woff2 하나, 약 2MB, `fonts/`에 직접 두고 service worker가 미리 캐시해 오프라인에서도 씀. SIL OFL 1.1). 없으면 시스템 글꼴(SF Pro + Apple SD Gothic Neo)로 대체
 
 ### 검색 결과에서 채택하지 않은 것과 이유
 
 | 추천 | 채택 안 함 이유 |
 |---|---|
 | Language Learning App → Claymorphism, Vibrant & Block-based, 국기 색 | 아이 대상·게임형 톤. "차분하고 꾸준히" 콘셉트와 반대 |
-| 글꼴 Baloo 2 + Comic Neue | 아이용 글꼴. 외부 웹폰트는 오프라인·용량 조건에도 맞지 않음 |
+| 글꼴 Baloo 2 + Comic Neue | 아이용 글꼴. 글꼴은 Pretendard 하나만 자체 호스팅(외부 CDN 금지, 오프라인 유지) |
 | "Dark mode 피하기" | 사용자가 다크 모드를 요구함 |
 | GSAP 모션 코드 | 외부 라이브러리 금지. 모션은 CSS transition + pointer events (apple-design skill이 정함) |
 | Landing page 패턴(Hero, Social proof) | 앱 화면이라 해당 없음 |
@@ -77,7 +77,7 @@
 ## 3. 글꼴
 
 ```css
---font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+--font: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
 ```
 
 | 토큰 | 크기 / 줄 높이 / 굵기 | 용도 |
