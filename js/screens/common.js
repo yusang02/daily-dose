@@ -109,6 +109,17 @@ function quizPanel(dose, label) {
     <a class="btn quiz-cta" href="#/quiz/run/dose">${label}</a></section>`;
 }
 
+// Quiz home: the wrong / starred lists as two quiz tiles, so they read as quizzes rather than the study lists.
+const TILE = { wrong: ['틀린 카드 퀴즈', 'gradeX', 'wrong'], starred: ['별표 카드 퀴즈', 'star', 'starred'] };
+function quizTiles(counts, lists) {
+  return LIST_ROWS.map(([kind], i) => {
+    const [name, ic, cls] = TILE[kind], n = counts[kind], r = resume('quiz', lists[i]);
+    const inner = `<span class="tile-icon ${cls}">${icon(ic, { filled: kind === 'starred' })}</span><span class="tile-name">${name}</span>
+      <span class="muted">${r ? `이어하기 ${r}` : n ? `${n}문제` : '카드 없음'}</span>`;
+    return n > 0 || r ? `<a class="tile" data-kind="${kind}" href="#/quiz/run/${kind}">${inner}</a>` : `<div class="tile" aria-disabled="true">${inner}</div>`;
+  }).join('');
+}
+
 // Same first screen for study and quiz: Dose, then the wrong / starred lists.
 export async function sessionHome(root, { mode }) {
   root.onclick = null;
@@ -134,12 +145,12 @@ export async function sessionHome(root, { mode }) {
       : `<section class="panel"><div class="row-head"><h2 class="title">오늘의 Dose</h2><span class="muted">${esc(prog)}</span></div>
       <a class="btn primary" href="#/${mode}/run/dose">${label}</a></section>`;
   }
-  const rows = LIST_ROWS.map(([kind, name], i) => {
+  const rows = mode === 'quiz' ? quizTiles(counts, lists) : LIST_ROWS.map(([kind, name], i) => {
     const n = counts[kind], r = resume(mode, lists[i]);
     const text = `<span class="row-name">${name}</span>${r ? `<span class="muted">이어하기 ${r}</span>` : ''}<span class="muted">${n}개</span>${icon('chevronRight')}`;
     return n > 0 || r ? `<a class="row link" data-kind="${kind}" href="#/${mode}/run/${kind}">${text}</a>` : `<div class="row link" aria-disabled="true">${text}</div>`;
   }).join('');
-  root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}<div class="list">${rows}</div>`;
+  root.innerHTML = `<h1 class="sr-only">${LABEL[mode]}</h1>${doseHtml}${mode === 'quiz' ? `<div class="quiz-tiles">${rows}</div>` : `<div class="list">${rows}</div>`}`;
   root.onclick = async (e) => {
     const link = e.target.closest('a[data-kind]');
     if (link) { // pressing a list row takes the snapshot now (spec 5.4)
