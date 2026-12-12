@@ -81,6 +81,7 @@ async function show(path, params) {
     const root = document.documentElement;
     root.dataset.nav = dir;
     const vt = lastVt = document.startViewTransition(swap);
+    vt.ready.catch(() => {}); // rejects when a newer transition skips this one
     vt.finished.catch(() => {}).finally(() => { if (lastVt === vt) delete root.dataset.nav; });
     return vt.updateCallbackDone.catch((e) => { if (e.name !== 'AbortError') throw e; }); // a skipped transition is the stale-route guard at work
   }
