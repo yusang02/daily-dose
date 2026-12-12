@@ -1,7 +1,7 @@
 import { getSettings, setSetting, listDecks } from './store.js';
 import { needsBackupReminder } from './backup.js';
 import { onRoute, fire, route } from './router.js';
-import { SW_REPLY_MS } from './config.js';
+import { SW_REPLY_MS, NAV_DEEP } from './config.js';
 import { esc } from './html.js';
 import { icon } from './screens/icons.js';
 import { showToast } from './screens/common.js';
@@ -16,6 +16,9 @@ const view = $('view');
 let current = '/study';
 let lastTab = 'study';
 let seq = 0;
+let prevDepth = null;
+let lastVt = null;
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 export function applyTheme(theme) {
   const r = document.documentElement;
@@ -64,14 +67,28 @@ async function show(path, params) {
   const tab = path.split('/')[1];
   if (tab !== 'settings') lastTab = tab;
   renderTabs();
-  view.scrollTop = 0;
   const backTo = tab === 'settings' ? lastTab : path.includes('/run/') ? tab : null;
   const back = backTo ? { label: TABS.find((t) => t[0] === backTo)[1], path: `/${backTo}` } : undefined;
   await refreshHeader({ back });
   const { render } = await SCREENS[tab]();
   if (mine !== seq) return; // a newer route took over
-  await render(view, params);
+  const depth = NAV_DEEP.test(path) ? 1 : 0;
+  const dir = prevDepth === null ? null : reduceMotion.matches || depth === prevDepth ? 'fade' : depth > prevDepth ? 'push' : 'back';
+  prevDepth = depth;
+  const swap = async () => { if (mine !== seq) return; view.scrollTop = 0; await render(view, params); };
+  if (!dir) return swap();
+  if (document.startViewTransition) {
+    const root = document.documentElement;
+    root.dataset.nav = dir;
+    const vt = lastVt = document.startViewTransition(swap);
+    vt.finished.catch(() => {}).finally(() => { if (lastVt === vt) delete root.dataset.nav; });
+    return vt.updateCallbackDone.catch((e) => { if (e.name !== 'AbortError') throw e; }); // a skipped transition is the stale-route guard at work
+  }
+  await swap(); // fallback: the page is already shown, the animation only decorates it
+  if (mine !== seq) return;
+  delete view.dataset.nav; void view.offsetWidth; view.dataset.nav = dir;
 }
+view.addEventListener('animationend', (e) => { if (e.target === view) delete view.dataset.nav; });
 
 async function registerSw() {
   if (!navigator.serviceWorker) return;

@@ -12,7 +12,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
 #header { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: var(--header-h);
   padding: env(safe-area-inset-top) calc(var(--space-4) + env(safe-area-inset-right)) 0 calc(var(--space-4) + env(safe-area-inset-left)); }
-#view { flex: 1; overflow-y: auto; overscroll-behavior: contain;
+#view { view-transition-name: view; background: var(--bg); flex: 1; overflow-y: auto; overscroll-behavior: contain;
   padding: var(--space-2) calc(var(--space-4) + env(safe-area-inset-right)) var(--space-5) calc(var(--space-4) + env(safe-area-inset-left)); }
 #tabbar { flex: none; display: flex; background: var(--surface); border-top: var(--hairline) solid var(--sep);
   min-height: var(--tabbar-h); padding: var(--space-2) 0 env(safe-area-inset-bottom); }
@@ -216,3 +216,25 @@ div.qa { min-height: calc(100% - var(--tap) + var(--space-5)); padding-bottom: v
 .seg button[aria-pressed="true"] { background: var(--fill); color: var(--text); font-weight: 600; }
 .list .row .btn { min-height: var(--tap); }
 .list .row .stepper { margin-top: var(--space-2); }
+
+/* page transitions: only #view animates; header and tab bar sit in the root snapshot, drawn already updated */
+@keyframes nav-fade-in { from { opacity: 0; } }
+@keyframes nav-fade-out { to { opacity: 0; } }
+@keyframes nav-push-in { from { transform: translateX(100%); } }
+@keyframes nav-push-out { to { transform: translateX(calc(-1 * var(--nav-shift))); opacity: .6; } }
+@keyframes nav-back-in { from { transform: translateX(calc(-1 * var(--nav-shift))); opacity: .6; } }
+@keyframes nav-back-out { to { transform: translateX(100%); } }
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+::view-transition-group(view) { animation: none; }
+::view-transition-old(view), ::view-transition-new(view) { animation-duration: var(--dur-nav-fade); animation-timing-function: var(--ease-settle); animation-fill-mode: both; }
+::view-transition-old(view) { animation-name: nav-fade-out; }
+::view-transition-new(view) { animation-name: nav-fade-in; }
+[data-nav="push"]::view-transition-old(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-push-out; }
+[data-nav="push"]::view-transition-new(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-push-in; z-index: 1; }
+[data-nav="back"]::view-transition-old(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-back-out; z-index: 1; }
+[data-nav="back"]::view-transition-new(view) { animation: var(--dur-nav-push) var(--ease-settle) both nav-back-in; }
+/* fallback without View Transitions: animate the incoming #view content only */
+#view[data-nav="fade"] { animation: nav-fade-in var(--dur-nav-fade) var(--ease-settle); }
+#view[data-nav="push"] { animation: nav-push-in var(--dur-nav-push) var(--ease-settle); }
+#view[data-nav="back"] { animation: nav-back-in var(--dur-nav-push) var(--ease-settle); }
